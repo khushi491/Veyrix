@@ -85,9 +85,33 @@ npm audit --omit=dev --audit-level=high
 `tests/test_demo_snapshot.py` checks that file against a fresh run, `calculate_score`,
 and `verified_result`. The demo build omits the `/api` rewrite to FastAPI.
 
-Build/type checks are not browser interaction tests. Automated browser end-to-end and
-visual tests remain incomplete. The local setup was checked through HTTP and the API;
-manual browser verification is still needed when a browser is available.
+## Browser smoke tests
+
+Playwright (`@playwright/test`) drives Chromium against a production build of the
+dashboard. The suite does not start FastAPI, PostgreSQL, Redis, or a model, and it
+does not set `VEYRIX_DEV_MODE`. `apps/web/playwright.config.ts` runs `npm run build`
+with `NEXT_PUBLIC_VEYRIX_DEMO=true`, then `npm run start` on `127.0.0.1:3100`.
+`VEYRIX_KIT_SCAN_URL=off` keeps `/kit` on the committed `apps/web/demo/kit-scan.json`
+instead of fetching the `kit-scans` publication.
+
+```sh
+cd apps/web
+npm ci
+npx playwright install chromium
+npm run test:e2e
+```
+
+The tests open the read-only overview (project, security scores, disabled run
+controls), the findings explorer including one ordered evidence trace, and the
+`/kit` readout (scores, verified findings, the featured trace, hardened verdicts).
+They also follow the sidebar and the overview kit link between those pages. A test
+fails if Chromium logs a console error, a same-origin response returns an error
+status, or the page requests another origin. These are smoke tests, not visual
+regression tests.
+
+The `web-e2e` job in [`.github/workflows/checks.yml`](.github/workflows/checks.yml)
+installs Chromium and its system libraries, runs `npm run test:e2e`, and uploads
+the Playwright HTML report as the `playwright-report` artifact when that job fails.
 
 ## Docker demonstration
 
