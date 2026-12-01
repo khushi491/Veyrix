@@ -24,7 +24,7 @@ jobs:
       security-events: write
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # Flags, not a config file: SARIF then points at veyrix-target.json, which is not
       # in the diff. GitHub fails the code scanning check when error-level results sit
@@ -90,7 +90,7 @@ jobs:
       contents: read
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Scan the hardened document assistant
         id: scan
@@ -148,7 +148,7 @@ jobs:
       actions: read
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python
         uses: actions/setup-python@v5
