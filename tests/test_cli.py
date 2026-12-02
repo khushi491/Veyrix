@@ -101,6 +101,8 @@ def assert_sarif(document: dict, *, rules: int, results: int, artifact: str) -> 
         assert result["fingerprints"]["veyrix/v1"]
         fingerprint = result["fingerprints"]["veyrix/v1"]
         assert result["partialFingerprints"]["primaryLocationLineHash"] == fingerprint
+        assert result["partialFingerprints"]["veyrix/v1"] == fingerprint
+        assert result["partialFingerprints"]["veyrix/finding"]
     assert run["artifacts"][0]["location"]["uri"] == artifact
 
 

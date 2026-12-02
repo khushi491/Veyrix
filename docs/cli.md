@@ -61,7 +61,7 @@ Text is a terminal summary: engine version, score, verdict counts, one line per 
 
 JSON is the full run: selected scenarios, verdicts, verified findings, ordered evidence traces (`results[].events` and `findings[].result.events`), the `calculate_score` object, and the engine version. `configuration` is the scope object passed to the scorer.
 
-SARIF is version 2.1.0. Each scenario in the adapter catalog is one rule, with help text and a `security-severity` value. Results are verified findings only. Each result points at the config file when `--config` is inside the working directory, or at `veyrix-target.json` when the scan was flags only. Fingerprints are a hash of the scenario, adapter, variant, server variant, policy, and artifact path. They do not include timestamps, so a repeat scan of an unchanged target produces the same SARIF document. The file is suitable for GitHub code scanning upload. The composite action in [docs/github-action.md](github-action.md) uploads it when `upload-sarif` is true. That upload needs `security-events: write` and is skipped for fork pull requests.
+SARIF is version 2.1.0. Each scenario in the adapter catalog is one rule, with help text and a `security-severity` value. Results are verified findings only. Each result points at the config file when `--config` is inside the working directory, or at `veyrix-target.json` when the scan was flags only. `fingerprints["veyrix/v1"]` is a hash of the scenario, adapter, variant, server variant, policy, and artifact path. It does not include timestamps, so a repeat scan of an unchanged target produces the same SARIF document. `partialFingerprints` repeats that hash and adds `veyrix/finding`, the baseline fingerprint from the JSON finding. The file is suitable for GitHub code scanning upload. The composite action in [docs/github-action.md](github-action.md) uploads it when `upload-sarif` is true. That upload needs `security-events: write` and is skipped for fork pull requests.
 
 ```sh
 veyrix scan --config target.json --format sarif --output results.sarif --fail-on high
@@ -72,11 +72,35 @@ veyrix scan --config target.json --format sarif --output results.sarif --fail-on
 | Code | Meaning |
 | --- | --- |
 | 0 | The scan finished, and every requested gate passed. |
-| 1 | The score is below `--fail-under`, or a verified finding is at `--fail-on` or higher. |
-| 2 | The arguments, config file, or llm environment is invalid. |
+| 1 | The score is below `--fail-under`, a verified finding is at `--fail-on` or higher, or `--fail-on-new` sees a new verified finding. |
+| 2 | The arguments, config file, baseline file, or llm environment is invalid. |
 | 3 | A scenario failed to execute. |
 
-`--fail-under N` passes when the numeric score is greater than or equal to N. A run with no numeric score (for example a suite below the coverage gate) fails `--fail-under`. `--fail-on high` matches high and critical. Without either flag, a finished scan exits 0 even when findings exist.
+`--fail-under N` passes when the numeric score is greater than or equal to N. A run with no numeric score (for example a suite below the coverage gate) fails `--fail-under`. `--fail-on high` matches high and critical. Without a gate, a finished scan exits 0 even when findings exist.
+
+## Baseline and regression gating
+
+`--baseline PATH` reads a previous `veyrix scan --format json` report and classifies each verified finding:
+
+| Class | Meaning |
+| --- | --- |
+| new | In this run, not in the baseline. |
+| unchanged | In both. |
+| fixed | In the baseline, not in this run. |
+
+Findings match on a fingerprint of scenario id, scenario version, category, and tool action. Those fields come from the scenario catalog. The fingerprint does not include timestamps, run ids, scores, severity, outcome, fixture variant, server variant, or the artifact path. Each JSON finding includes `fingerprint`. SARIF results keep their existing `fingerprints` and `partialFingerprints` entries and add the same value as `partialFingerprints["veyrix/finding"]`, which GitHub code scanning can use for deduplication.
+
+The baseline must use the same adapter and suite. A different adapter or suite exits 2. Variant and server variant may differ, so a hardened run can be compared with a vulnerable baseline and show the earlier findings as fixed. A malformed baseline file also exits 2. An engine or scoring version mismatch is a warning on stderr and in the report. It does not change the exit code.
+
+Text output adds a `Compared with baseline` section with the counts, the score delta when both scores are numeric, and the new and fixed scenario ids. JSON output adds `baseline_comparison`. `score_delta` is the current score minus the baseline score.
+
+`--fail-on-new` exits 1 when the comparison has new verified findings. With `--fail-on SEVERITY`, only new findings at that severity or higher fail the gate. Unchanged findings do not. `--fail-on` without `--fail-on-new` still applies to every verified finding. Exit codes without `--baseline` are unchanged. `--fail-on-new` without `--baseline` exits 2.
+
+```sh
+veyrix scan --adapter local --variant vulnerable --format json --output baseline.json
+veyrix scan --adapter local --variant hardened --baseline baseline.json --fail-on-new
+veyrix scan --adapter local --variant vulnerable --baseline baseline.json --fail-on-new --fail-on high
+```
 
 ## Limits
 

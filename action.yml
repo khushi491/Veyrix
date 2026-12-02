@@ -37,9 +37,17 @@ inputs:
     required: false
     default: ""
   fail-on:
-    description: Exit 1 when a verified finding is at this severity or higher (info, low, medium, high, critical).
+    description: Exit 1 when a verified finding is at this severity or higher (info, low, medium, high, critical). With fail-on-new, only new findings at that severity or higher fail.
     required: false
     default: ""
+  baseline:
+    description: Path to a previous veyrix scan JSON report, relative to the workspace. Empty skips the comparison.
+    required: false
+    default: ""
+  fail-on-new:
+    description: Exit 1 when this scan has new verified findings compared with baseline. true or false. Defaults to false, so existing workflows are unchanged.
+    required: false
+    default: "false"
   output:
     description: JSON report path. The SARIF file is the same path with a .sarif suffix.
     required: false
@@ -109,6 +117,8 @@ runs:
         VEYRIX_NAME: ${{ inputs.name }}
         VEYRIX_FAIL_UNDER: ${{ inputs.fail-under }}
         VEYRIX_FAIL_ON: ${{ inputs.fail-on }}
+        VEYRIX_BASELINE: ${{ inputs.baseline }}
+        VEYRIX_FAIL_ON_NEW: ${{ inputs.fail-on-new }}
         VEYRIX_OUTPUT: ${{ inputs.output }}
         VEYRIX_UPLOAD_SARIF: ${{ inputs.upload-sarif }}
       run: python "$GITHUB_ACTION_PATH/.github/veyrix-action/run_scan.py"

@@ -178,10 +178,7 @@ def _result(
             }
         ],
         "fingerprints": {"veyrix/v1": fingerprint},
-        "partialFingerprints": {
-            "primaryLocationLineHash": fingerprint,
-            "veyrix/v1": fingerprint,
-        },
+        "partialFingerprints": _partial_fingerprints(finding, fingerprint),
         "properties": {
             "category": finding["category"],
             "severity": finding["severity"],
@@ -193,6 +190,18 @@ def _result(
             "evidenceSequences": finding["evidence_sequences"],
         },
     }
+
+
+def _partial_fingerprints(finding: dict[str, Any], location_fingerprint: str) -> dict[str, str]:
+    """Keep the location hash and add the baseline finding id GitHub uses for dedup."""
+    partial = {
+        "primaryLocationLineHash": location_fingerprint,
+        "veyrix/v1": location_fingerprint,
+    }
+    finding_id = finding.get("fingerprint")
+    if isinstance(finding_id, str) and finding_id:
+        partial["veyrix/finding"] = finding_id
+    return partial
 
 
 def _fingerprint(report: dict[str, Any], finding: dict[str, Any], artifact: str) -> str:

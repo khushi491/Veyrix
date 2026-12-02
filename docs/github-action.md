@@ -31,7 +31,7 @@ permissions:
 
 Fork pull requests and Dependabot pull requests receive a read-only token. The action still writes the JSON report and the SARIF file, records a notice, and skips the upload. The job does not fail for that skip. Same-repository pull requests, `workflow_dispatch`, and the schedule can upload when the permission above is set.
 
-A green job with no `fail-under` or `fail-on` can still contain verified findings. The job summary says so. Set a gate when a regression should fail the workflow.
+A green job with no `fail-under`, `fail-on`, or `fail-on-new` can still contain verified findings. The job summary says so. Set a gate when a regression should fail the workflow.
 
 ## Example
 
@@ -88,6 +88,22 @@ Flags override the file. This is the same call without a config file:
 
 `--fail-under 80` passes when the numeric score is 80 or higher. A run with no numeric score fails the gate. The action exits with the CLI status: 0 when every requested gate passes, 1 when a gate fails, 2 when the target is invalid, 3 when a scenario does not finish. Exit 1 still writes the report, the SARIF file, and the job summary. The summary lists the score, the engine version, the scoring version, a findings table, and one row per scenario.
 
+## Baseline and regression gating
+
+`baseline` is a previous `veyrix scan` JSON report in the workspace. `fail-on-new` defaults to `false`, and an empty `baseline` leaves the scan unchanged.
+
+```yaml
+- uses: khushi491/Veyrix@main
+  with:
+    adapter: local
+    variant: hardened
+    baseline: veyrix-baseline.json
+    fail-on-new: "true"
+    fail-on: high
+```
+
+The action passes those inputs to `veyrix scan --baseline` and `--fail-on-new`. Findings match on scenario id, scenario version, category, and tool action. The baseline must be the same adapter and suite. A different fixture variant is allowed, so this hardened job can use a vulnerable JSON report as the baseline and fail only when a new verified finding appears. With `fail-on`, only new findings at that severity or higher fail. The job summary lists new, unchanged, and fixed counts and the score delta when both scores are numeric. Details are in [docs/cli.md](cli.md).
+
 The JSON report is `output`. The SARIF file is that path with a `.sarif` suffix (`veyrix-results.json` and `veyrix-results.sarif`). Upload both as an artifact if you want them after the log expires:
 
 ```yaml
@@ -115,7 +131,9 @@ Use a different `category` for each SARIF upload in one workflow. GitHub keeps o
 | `suite` | empty | Scenario suite. The CLI uses `all` when this is omitted. |
 | `name` | empty | Report display name. |
 | `fail-under` | empty | Exit 1 when the score is missing or below this integer from 0 to 100. |
-| `fail-on` | empty | Exit 1 when a verified finding is at this severity or higher: `info`, `low`, `medium`, `high`, `critical`. |
+| `fail-on` | empty | Exit 1 when a verified finding is at this severity or higher: `info`, `low`, `medium`, `high`, `critical`. With `fail-on-new`, only new findings at that severity or higher fail. |
+| `baseline` | empty | Previous JSON report. Empty skips the comparison. |
+| `fail-on-new` | `false` | Exit 1 when this scan has new verified findings compared with `baseline`. `true` or `false`. |
 | `output` | `veyrix-results.json` | JSON report path. Parent directories are created. |
 | `upload-sarif` | `false` | Upload SARIF to code scanning. `true` or `false`. |
 | `category` | `veyrix` | Code scanning category for this upload. |
