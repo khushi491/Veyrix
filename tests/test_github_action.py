@@ -74,9 +74,26 @@ def test_scan_command_omits_empty_flags_and_keeps_values_as_arguments(action, tm
     assert command[7] == str(output)
     assert "--adapter" not in command
     assert "--fail-on" not in command
+    assert "--baseline" not in command
+    assert "--fail-on-new" not in command
     assert command[command.index("--variant") + 1] == "hardened"
     assert command[command.index("--name") + 1] == "A B"
     assert command[command.index("--fail-under") + 1] == "80"
+
+
+def test_scan_command_passes_baseline_and_fail_on_new(action, tmp_path):
+    output = tmp_path / "report.json"
+    command = action.scan_command(
+        {"VEYRIX_BASELINE": "previous.json", "VEYRIX_FAIL_ON_NEW": "true"},
+        output,
+    )
+    assert command[command.index("--baseline") + 1] == "previous.json"
+    assert command[-1] == "--fail-on-new"
+    omitted = action.scan_command({"VEYRIX_BASELINE": "", "VEYRIX_FAIL_ON_NEW": "false"}, output)
+    assert "--baseline" not in omitted
+    assert "--fail-on-new" not in omitted
+    with pytest.raises(action.UsageError):
+        action.scan_command({"VEYRIX_FAIL_ON_NEW": "maybe"}, output)
 
 
 def test_sarif_path_strips_json_suffix(action):
@@ -251,6 +268,43 @@ def test_hardened_fixture_passes_fail_under_100(action, tmp_path):
     assert "SARIF upload is off." in text
 
 
+def test_fail_on_new_baseline_is_passed_to_the_scan(action, tmp_path):
+    from veyrix.cli import main
+
+    baseline = tmp_path / "baseline.json"
+    assert (
+        main(
+            [
+                "scan",
+                "--adapter",
+                "local",
+                "--variant",
+                "hardened",
+                "--format",
+                "json",
+                "--output",
+                str(baseline),
+            ]
+        )
+        == 0
+    )
+    code, outputs, text = _run(
+        action,
+        tmp_path,
+        VEYRIX_ADAPTER="local",
+        VEYRIX_VARIANT="vulnerable",
+        VEYRIX_BASELINE=str(baseline),
+        VEYRIX_FAIL_ON_NEW="true",
+    )
+    report = json.loads((tmp_path / "report.json").read_text(encoding="utf-8"))
+    assert code == 1
+    assert report["baseline_comparison"]["counts"]["new"] == len(report["findings"])
+    assert report["baseline_comparison"]["counts"]["fixed"] == 0
+    assert outputs["findings-count"] == str(len(report["findings"]))
+    assert "### Baseline" in text
+    assert "new verified finding" in text
+
+
 def test_fail_under_keeps_the_report_and_exits_1(action, tmp_path):
     code, outputs, text = _run(
         action,
@@ -330,6 +384,8 @@ def test_workflow_and_action_declare_the_scan_contract():
     assert "security-events: write" in workflow
     assert "not published on the GitHub Marketplace" in readme
     assert "not on the GitHub Marketplace" in docs
+    assert "\n  baseline:" in action
+    assert "\n  fail-on-new:" in action
     assert "khushi491/Veyrix@main" in docs
     assert "security-events: write" in docs
     assert "Ollama" in docs

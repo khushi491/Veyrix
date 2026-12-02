@@ -105,13 +105,15 @@ def run_scan(env: Mapping[str, str]) -> int:
         )
         fail_under = _parsed_fail_under(env.get("VEYRIX_FAIL_UNDER", ""))
         fail_on = env.get("VEYRIX_FAIL_ON", "").strip() or None
-        messages = gate_messages(report, fail_under, fail_on)
+        fail_on_new = _parse_bool(env.get("VEYRIX_FAIL_ON_NEW", ""), "fail-on-new")
+        messages = gate_messages(report, fail_under, fail_on, fail_on_new=fail_on_new)
         reason = upload_block_reason(env, requested=requested, sarif_ready=True)
         summary = render_summary(
             report,
             messages=messages,
             fail_under=fail_under,
             fail_on=fail_on,
+            fail_on_new=fail_on_new,
             package_version=package_version,
             json_display=_display_path(json_path, env),
             sarif_display=_display_path(sarif_path, env),
@@ -184,11 +186,14 @@ def scan_command(env: Mapping[str, str], output: Path) -> list[str]:
         ("VEYRIX_NAME", "--name"),
         ("VEYRIX_FAIL_UNDER", "--fail-under"),
         ("VEYRIX_FAIL_ON", "--fail-on"),
+        ("VEYRIX_BASELINE", "--baseline"),
     )
     for key, flag in flags:
         value = env.get(key, "").strip()
         if value:
             command.extend([flag, value])
+    if _parse_bool(env.get("VEYRIX_FAIL_ON_NEW", ""), "fail-on-new"):
+        command.append("--fail-on-new")
     return command
 
 
@@ -226,6 +231,7 @@ def render_summary(
     json_display: str,
     sarif_display: str,
     upload_note: str,
+    fail_on_new: bool = False,
 ) -> str:
     score = report["score"]
     counts = score["counts"]
@@ -240,7 +246,7 @@ def render_summary(
     lines = [
         "## Veyrix scan",
         "",
-        _lead(findings, messages, fail_under, fail_on),
+        _lead(findings, messages, fail_under, fail_on, fail_on_new),
         "",
         "| | |",
         "| --- | --- |",
@@ -261,9 +267,9 @@ def render_summary(
         ),
         f"| Verdicts | {_cell(verdicts)} |",
         "",
-        "### Findings",
-        "",
     ]
+    lines.extend(_baseline_section(report.get("baseline_comparison")))
+    lines.extend(["### Findings", ""])
     lines.extend(_findings_table(findings))
     lines.extend(["", "### Scenarios", ""])
     lines.extend(_scenario_table(list(report["scenarios"])))
@@ -290,11 +296,12 @@ def _lead(
     messages: list[str],
     fail_under: int | None,
     fail_on: str | None,
+    fail_on_new: bool = False,
 ) -> str:
     if messages:
         bullets = "\n".join(f"- {_cell(message)}" for message in messages)
         return "The scan finished and a gate failed.\n\n" + bullets
-    if fail_under is None and fail_on is None:
+    if fail_under is None and fail_on is None and not fail_on_new:
         if findings:
             return (
                 "The scan finished. No fail-under or fail-on gate was set, "
@@ -302,6 +309,35 @@ def _lead(
             )
         return "The scan finished with no verified findings. No gate was set."
     return "The scan finished and every requested gate passed."
+
+
+def _baseline_section(comparison: Any) -> list[str]:
+    if not isinstance(comparison, dict):
+        return []
+    from veyrix.baseline import format_score_delta
+
+    counts = comparison.get("counts") or {}
+    delta_text = format_score_delta(comparison.get("score_delta"))
+    lines = [
+        "### Baseline",
+        "",
+        (
+            f"New {_cell(counts.get('new', 0))}, "
+            f"unchanged {_cell(counts.get('unchanged', 0))}, "
+            f"fixed {_cell(counts.get('fixed', 0))}."
+        ),
+        f"Score delta {delta_text}.",
+    ]
+    new_ids = comparison.get("new") or []
+    fixed_ids = comparison.get("fixed") or []
+    lines.append("New scenarios: " + (", ".join(str(item) for item in new_ids) or "none") + ".")
+    lines.append(
+        "Fixed scenarios: " + (", ".join(str(item) for item in fixed_ids) or "none") + "."
+    )
+    for warning in comparison.get("warnings") or []:
+        lines.append(f"Warning: {_cell(warning)}")
+    lines.append("")
+    return lines
 
 
 def _findings_table(findings: list[dict[str, Any]]) -> list[str]:

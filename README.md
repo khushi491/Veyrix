@@ -120,7 +120,7 @@ veyrix scan --adapter local --variant vulnerable
 veyrix scan --config target.json --format sarif --output results.sarif --fail-under 80
 ```
 
-Exit 0 when the scan finishes and every requested gate passes. Exit 1 when the score is below `--fail-under` or a verified finding is at `--fail-on` or higher. Text, JSON, and SARIF 2.1.0 output are documented in [docs/cli.md](docs/cli.md).
+Exit 0 when the scan finishes and every requested gate passes. Exit 1 when the score is below `--fail-under` or a verified finding is at `--fail-on` or higher. `--baseline previous.json` compares verified findings with an earlier JSON report, and `--fail-on-new` exits 1 only when new verified findings appear. Text, JSON, and SARIF 2.1.0 output are documented in [docs/cli.md](docs/cli.md).
 
 ## GitHub Action
 

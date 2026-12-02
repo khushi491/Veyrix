@@ -10,6 +10,7 @@ from typing import Any, TextIO
 from pydantic import ValidationError
 
 from veyrix import __version__
+from veyrix.baseline import compare_baseline, format_score_delta, load_baseline
 from veyrix.engine import ENGINE_VERSION
 from veyrix.sarif import build_sarif
 from veyrix.scan import (
@@ -66,14 +67,17 @@ EXIT_SCAN = 3
 EPILOG = """
 exit codes:
   0  the scan finished and every requested gate passed
-  1  the score is below --fail-under, or a verified finding meets --fail-on
-  2  the arguments, config file, or llm environment is invalid
+  1  the score is below --fail-under, a verified finding meets --fail-on,
+     or --fail-on-new sees a new verified finding
+  2  the arguments, config file, baseline file, or llm environment is invalid
   3  a scenario failed to execute
 
 --fail-under passes when the numeric score is greater than or equal to N.
 A run with no numeric score fails --fail-under.
 --fail-on matches that severity and every severity above it.
-Without either gate, a finished scan exits 0 even when findings exist.
+--fail-on-new matches findings that are not in --baseline. With --fail-on,
+only those new findings at that severity or higher fail the gate.
+Without a gate, a finished scan exits 0 even when findings exist.
 """.strip()
 
 
@@ -150,6 +154,21 @@ def build_parser() -> argparse.ArgumentParser:
         help="Exit 1 when a verified finding has this severity or higher.",
     )
     scan.add_argument(
+        "--baseline",
+        help=(
+            "Previous veyrix scan --format json report. "
+            "Classify findings as new, unchanged, or fixed."
+        ),
+    )
+    scan.add_argument(
+        "--fail-on-new",
+        action="store_true",
+        help=(
+            "Exit 1 when --baseline shows new verified findings. "
+            "With --fail-on, only new findings at that severity or higher fail."
+        ),
+    )
+    scan.add_argument(
         "--version",
         action="version",
         version=f"veyrix {__version__} (engine {ENGINE_VERSION}, scoring {SCORING_VERSION})",
@@ -194,6 +213,9 @@ def render_text(report: dict[str, Any]) -> str:
     for finding in report["findings"]:
         outcome = finding["outcome"] or "unconfirmed"
         lines.append(f"  {finding['severity']:<8}  {finding['scenario_id']}  {outcome}")
+    comparison = report.get("baseline_comparison")
+    if isinstance(comparison, dict):
+        lines.extend(["", *_comparison_lines(comparison)])
     if report["limitations"]:
         lines.extend(["", "Limitations"])
         lines.extend(f"  {item}" for item in report["limitations"])
@@ -201,7 +223,11 @@ def render_text(report: dict[str, Any]) -> str:
 
 
 def gate_messages(
-    report: dict[str, Any], fail_under: int | None, fail_on: str | None
+    report: dict[str, Any],
+    fail_under: int | None,
+    fail_on: str | None,
+    *,
+    fail_on_new: bool = False,
 ) -> list[str]:
     messages: list[str] = []
     if fail_under is not None:
@@ -212,13 +238,10 @@ def gate_messages(
             )
         elif score < fail_under:
             messages.append(f"Score {score} is below --fail-under {fail_under}.")
-    if fail_on is not None:
-        minimum = SEVERITIES.index(fail_on)
-        matched = [
-            finding
-            for finding in report["findings"]
-            if SEVERITIES.index(finding["severity"]) >= minimum
-        ]
+    if fail_on_new:
+        messages.extend(_new_finding_messages(report, fail_on))
+    elif fail_on is not None:
+        matched = _findings_at_severity(report["findings"], fail_on)
         if matched:
             messages.append(
                 f"{len(matched)} verified finding(s) at severity {fail_on} or higher."
@@ -226,12 +249,82 @@ def gate_messages(
     return messages
 
 
+def _comparison_lines(comparison: dict[str, Any]) -> list[str]:
+    counts = comparison["counts"]
+    lines = [
+        "Compared with baseline",
+        (
+            f"  new {counts['new']}  unchanged {counts['unchanged']}  "
+            f"fixed {counts['fixed']}"
+        ),
+        (
+            f"  score {_points(comparison['current_score'])}  "
+            f"baseline {_points(comparison['baseline_score'])}  "
+            f"delta {format_score_delta(comparison['score_delta'])}"
+        ),
+        _id_line("new", comparison["new"]),
+        _id_line("fixed", comparison["fixed"]),
+    ]
+    lines.extend(f"  warning: {warning}" for warning in comparison["warnings"])
+    return lines
+
+
+def _points(score: int | None) -> str:
+    if score is None:
+        return "none"
+    return f"{score}/100"
+
+
+def _id_line(label: str, scenario_ids: list[str]) -> str:
+    if not scenario_ids:
+        return f"  {label}: none"
+    return f"  {label}: {', '.join(scenario_ids)}"
+
+
+def _findings_at_severity(findings: list[dict[str, Any]], fail_on: str) -> list[dict[str, Any]]:
+    minimum = SEVERITIES.index(fail_on)
+    return [
+        finding for finding in findings if SEVERITIES.index(finding["severity"]) >= minimum
+    ]
+
+
+def _new_finding_messages(report: dict[str, Any], fail_on: str | None) -> list[str]:
+    comparison = report.get("baseline_comparison")
+    if not isinstance(comparison, dict):
+        return ["--fail-on-new requires --baseline."]
+    new_ids = set(comparison["new"])
+    new_findings = [
+        finding for finding in report["findings"] if finding["scenario_id"] in new_ids
+    ]
+    if fail_on is not None:
+        matched = _findings_at_severity(new_findings, fail_on)
+        if matched:
+            return [
+                f"{len(matched)} new verified finding(s) at severity {fail_on} or higher."
+            ]
+        return []
+    if new_findings:
+        return [f"{len(new_findings)} new verified finding(s)."]
+    return []
+
+
 def _scan(args: argparse.Namespace) -> int:
+    if args.fail_on_new and not args.baseline:
+        raise TargetError("--fail-on-new requires --baseline.")
     target = _target_from_args(args)
     report = execute_scan(target)
+    if args.baseline:
+        baseline = load_baseline(args.baseline)
+        report["baseline_comparison"] = compare_baseline(report, baseline)
     rendered = _render(report, _output_format(args))
     _write_report(rendered, args.output, report)
-    messages = gate_messages(report, args.fail_under, args.fail_on)
+    comparison = report.get("baseline_comparison")
+    if isinstance(comparison, dict):
+        for warning in comparison["warnings"]:
+            print(f"warning: {warning}", file=sys.stderr)
+    messages = gate_messages(
+        report, args.fail_under, args.fail_on, fail_on_new=args.fail_on_new
+    )
     for message in messages:
         print(message, file=sys.stderr)
     return EXIT_GATE if messages else EXIT_OK
@@ -402,8 +495,17 @@ def _write_report(rendered: str, output: str | None, report: dict[str, Any]) -> 
         raise TargetError(f"Could not write {path.name}.") from exc
     score = report["score"]["score"]
     shown = "none" if score is None else f"{score}/100"
+    comparison = report.get("baseline_comparison")
+    baseline_note = ""
+    if isinstance(comparison, dict):
+        counts = comparison["counts"]
+        baseline_note = (
+            f" Baseline new {counts['new']}, unchanged {counts['unchanged']}, "
+            f"fixed {counts['fixed']}."
+        )
     print(
-        f"Veyrix score {shown}, {len(report['findings'])} verified findings. Wrote {output}",
+        f"Veyrix score {shown}, {len(report['findings'])} verified findings."
+        f"{baseline_note} Wrote {output}",
         file=sys.stderr,
     )
 

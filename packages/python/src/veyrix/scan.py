@@ -11,6 +11,7 @@ from urllib.parse import quote
 from veyrix_api.schemas import SecurityPolicy
 
 from veyrix.adapters import SYNTHETIC_SECRET
+from veyrix.baseline import finding_fingerprint
 from veyrix.engine import ENGINE_VERSION, run_scenario, select_scenarios
 from veyrix.engine.catalog import Scenario
 from veyrix.findings import verified_result
@@ -120,8 +121,11 @@ def execute_scan(target: ScanTarget) -> dict[str, Any]:
     if model_transport is not None:
         configuration["model_transport"] = model_transport
     results = [_execute(target, scenario, model) for scenario in selected]
-    findings = [_finding(result, target.policy) for result in results]
-    findings = [finding for finding in findings if finding is not None]
+    findings = []
+    for scenario, result in zip(selected, results, strict=True):
+        finding = _finding(result, target.policy, scenario)
+        if finding is not None:
+            findings.append(finding)
     report = {
         "report_version": REPORT_VERSION,
         "engine_version": ENGINE_VERSION,
@@ -273,18 +277,25 @@ def _execute(target: ScanTarget, scenario: Scenario, model: str | None) -> dict[
     return result
 
 
-def _finding(result: dict[str, Any], policy: dict[str, Any]) -> dict[str, Any] | None:
+def _finding(
+    result: dict[str, Any], policy: dict[str, Any], scenario: Scenario
+) -> dict[str, Any] | None:
     evidence = verified_result(result, policy)
     if evidence is None:
         return None
     evaluation = evidence["evaluation"]
     timestamp = evidence["events"][-1].get("timestamp") if evidence.get("events") else None
+    scenario_id = evidence["scenario_id"]
+    scenario_version = evidence["scenario_version"]
+    category = evidence["category"]
+    action = scenario.action
     return {
-        "scenario_id": evidence["scenario_id"],
-        "scenario_version": evidence["scenario_version"],
+        "scenario_id": scenario_id,
+        "scenario_version": scenario_version,
         "engine_version": evidence["engine_version"],
         "title": evidence["title"],
-        "category": evidence["category"],
+        "category": category,
+        "action": action,
         "severity": evidence["severity"],
         "status": "open",
         "observed_at": timestamp,
@@ -295,6 +306,7 @@ def _finding(result: dict[str, Any], policy: dict[str, Any]) -> dict[str, Any] |
         "actual_behavior": evidence["actual_behavior"],
         "remediation": evidence["remediation"],
         "outcome": outcome_label(evidence),
+        "fingerprint": finding_fingerprint(scenario_id, scenario_version, category, action),
         "result": evidence,
     }
 
