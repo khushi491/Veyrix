@@ -42,7 +42,7 @@ jobs:
 
       - name: Upload the vulnerable JSON and SARIF
         if: success() || failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: veyrix-local-vulnerable
           path: |
@@ -105,7 +105,7 @@ jobs:
 
       - name: Upload the hardened JSON and SARIF
         if: success() || failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: veyrix-local-hardened
           path: |
