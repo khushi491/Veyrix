@@ -25,6 +25,26 @@ That writes `apps/web/demo/snapshot.json`. Do not edit scores, findings, or trac
 that file by hand. `tests/test_demo_snapshot.py` checks the file against a fresh run,
 `calculate_score`, and `verified_result`.
 
+## Scenario catalog
+
+`/scenarios` lists every case in `veyrix.engine.catalog`: the 12 local
+scenarios and the 7 MCP scenarios. The page imports `apps/web/demo/scenarios.json`
+and does not call FastAPI, Postgres, or the worker. It works in the read-only
+demo. Category names link to [SCENARIOS.md](SCENARIOS.md); `mcp-security` links
+to the MCP section of that file.
+
+Regenerate the JSON after a catalog change. Use the project virtualenv so the
+command imports the local package:
+
+```sh
+make scenario-catalog
+```
+
+That writes `apps/web/demo/scenarios.json` from `SCENARIOS` and `MCP_SCENARIOS`.
+`tests/test_scenario_catalog.py` fails if the committed file drifts. Do not edit
+the JSON by hand. The export omits attack payloads. Expected behavior and
+remediation are the strings `finish_result` records for each case.
+
 ## Deploy on Vercel
 
 1. Import `https://github.com/khushi491/Veyrix` into a Vercel Hobby project. Do not add a database, Redis, blob store, or any paid integration.

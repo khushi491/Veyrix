@@ -4,6 +4,7 @@ import {
   CircleDot,
   Folder,
   FlaskConical,
+  Library,
   Radar,
   Shield,
   Terminal,
@@ -14,7 +15,7 @@ export function Sidebar({
   active = "overview",
   projectId,
 }: {
-  active?: "overview" | "findings" | "kit";
+  active?: "overview" | "findings" | "kit" | "scenarios";
   projectId?: string;
 }) {
   return (
@@ -33,6 +34,10 @@ export function Sidebar({
         <a href="/kit" className={active === "kit" ? "active" : ""}>
           <Radar size={17} />
           Red-team kit
+        </a>
+        <a href="/scenarios" className={active === "scenarios" ? "active" : ""}>
+          <Library size={17} />
+          Scenarios
         </a>
         <a href="/#projects">
           <Folder size={17} />

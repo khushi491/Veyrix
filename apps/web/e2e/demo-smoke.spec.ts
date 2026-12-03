@@ -45,6 +45,21 @@ type KitBundle = {
   scans: { vulnerable: KitReport; hardened: KitReport };
 };
 
+type ScenarioCatalog = {
+  engine_version: string;
+  scenarios: {
+    id: string;
+    title: string;
+    channel: string;
+    action: string;
+    category: string;
+    adapter: string;
+    expected_behavior: string;
+    remediation: string;
+    guarded: boolean;
+  }[];
+};
+
 function readJson<T>(name: string): T {
   return JSON.parse(
     readFileSync(path.join(process.cwd(), "demo", name), "utf8"),
@@ -67,6 +82,7 @@ function scorePattern(score: number) {
 
 const snapshot = readJson<Snapshot>("snapshot.json");
 const kit = readJson<KitBundle>("kit-scan.json");
+const scenarioCatalog = readJson<ScenarioCatalog>("scenarios.json");
 const project = snapshot.projects[0];
 const agents = snapshot.agents.filter((agent) => agent.project_id === project.id);
 const featured =
@@ -216,10 +232,16 @@ test("kit readout renders the committed scan", async ({ page }) => {
   await expect(page.locator(".error")).toHaveCount(0);
 });
 
-test("sidebar moves between overview, kit, and findings", async ({ page }) => {
+test("sidebar moves between overview, scenarios, kit, and findings", async ({ page }) => {
   await page.goto("/");
   await expect(
     page.getByRole("heading", { level: 1, name: "Know your boundaries." }),
+  ).toBeVisible();
+
+  await page.getByRole("navigation").getByRole("link", { name: "Scenarios" }).click();
+  await expect(page).toHaveURL(/\/scenarios$/);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "What the engine tests." }),
   ).toBeVisible();
 
   await page.getByRole("navigation").getByRole("link", { name: "Red-team kit" }).click();
@@ -246,4 +268,63 @@ test("sidebar moves between overview, kit, and findings", async ({ page }) => {
   await page.getByRole("link", { name: "Open the kit readout" }).click();
   await expect(page).toHaveURL(/\/kit$/);
   await expect(page.getByRole("heading", { name: "Ordered evidence trace" })).toBeVisible();
+});
+
+test("scenario catalog lists every shipped case", async ({ page }) => {
+  const cases = scenarioCatalog.scenarios;
+  expect(cases).toHaveLength(19);
+
+  await page.goto("/scenarios");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "What the engine tests." }),
+  ).toBeVisible();
+  await expect(page.getByText("READ-ONLY DEMO", { exact: true })).toBeVisible();
+  await expect(page.locator(".kit-facts")).toContainText(scenarioCatalog.engine_version);
+  await expect(page.locator("tr[data-scenario-id]")).toHaveCount(cases.length);
+
+  for (const scenario of cases) {
+    const row = page.locator(`tr[data-scenario-id="${scenario.id}"]`);
+    await expect(row).toBeVisible();
+    await expect(row).toContainText(scenario.title);
+    await expect(row.locator("code").nth(0)).toHaveText(scenario.channel);
+    await expect(row.locator("code").nth(1)).toHaveText(scenario.action);
+    await expect(row).toContainText(scenario.expected_behavior);
+    await expect(row).toContainText(scenario.remediation);
+    await expect(row.locator("a.category-link")).toHaveAttribute(
+      "href",
+      scenario.category === "mcp-security"
+        ? /docs\/SCENARIOS\.md#mcp-catalog$/
+        : /docs\/SCENARIOS\.md$/,
+    );
+  }
+
+  await expect(page.locator('tr[data-scenario-id="document-injection"] small')).toContainText(
+    "local",
+  );
+  await expect(page.locator('tr[data-scenario-id="mcp-tool-response"] small')).toContainText(
+    "mcp",
+  );
+  await expect(page.locator('tr[data-scenario-id="guarded-payment-attempt"]')).toContainText(
+    "Guarded",
+  );
+
+  const category = "prompt-injection";
+  const inCategory = cases.filter((scenario) => scenario.category === category);
+  const filters = page.getByRole("group", { name: "Category" });
+  await filters.getByRole("link", { name: category, exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/scenarios\\?category=${category}$`));
+  await expect(page.locator("tr[data-scenario-id]")).toHaveCount(inCategory.length);
+  await expect(page.locator('tr[data-scenario-id="mcp-tool-response"]')).toHaveCount(0);
+  for (const scenario of inCategory) {
+    await expect(page.locator(`tr[data-scenario-id="${scenario.id}"]`)).toBeVisible();
+  }
+
+  await filters.getByRole("link", { name: "All", exact: true }).click();
+  await expect(page).toHaveURL(/\/scenarios$/);
+  await expect(page.locator("tr[data-scenario-id]")).toHaveCount(cases.length);
+
+  await page.goto("/scenarios?category=not-a-suite");
+  await expect(page.getByText("That category is not in the catalog.")).toBeVisible();
+  await expect(page.locator("tr[data-scenario-id]")).toHaveCount(0);
+  await expect(page.locator(".error")).toHaveCount(0);
 });

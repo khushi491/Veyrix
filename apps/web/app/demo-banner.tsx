@@ -9,6 +9,7 @@ export function DemoBanner() {
         fixtures.
       </p>
       <span className="demo-banner-links">
+        <a href="/scenarios">Scenario catalog</a>
         <a href="/kit">Red-team kit</a>
         <a href={repositoryUrl}>Repository</a>
       </span>

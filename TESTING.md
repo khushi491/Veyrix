@@ -82,8 +82,11 @@ npm audit --omit=dev --audit-level=high
 
 `make demo-snapshot` regenerates `apps/web/demo/snapshot.json` from the local engine.
 `make kit-snapshot` regenerates `apps/web/demo/kit-scan.json` from `veyrix scan`.
-`tests/test_demo_snapshot.py` checks that file against a fresh run, `calculate_score`,
-and `verified_result`. The demo build omits the `/api` rewrite to FastAPI.
+`make scenario-catalog` regenerates `apps/web/demo/scenarios.json` from
+`veyrix.engine.catalog`. `tests/test_demo_snapshot.py` checks the demo snapshot
+against a fresh run, `calculate_score`, and `verified_result`.
+`tests/test_scenario_catalog.py` fails if `scenarios.json` drifts from the engine
+catalog. The demo build omits the `/api` rewrite to FastAPI.
 
 ## Browser smoke tests
 
@@ -102,9 +105,10 @@ npm run test:e2e
 ```
 
 The tests open the read-only overview (project, security scores, disabled run
-controls), the findings explorer including one ordered evidence trace, and the
-`/kit` readout (scores, verified findings, the featured trace, hardened verdicts).
-They also follow the sidebar and the overview kit link between those pages. A test
+controls), the findings explorer including one ordered evidence trace, the
+`/kit` readout (scores, verified findings, the featured trace, hardened verdicts),
+and `/scenarios` (every id in `apps/web/demo/scenarios.json`, plus a category
+filter). They also follow the sidebar and the overview kit link between those pages. A test
 fails if Chromium logs a console error, a same-origin response returns an error
 status, or the page requests another origin. These are smoke tests, not visual
 regression tests.
