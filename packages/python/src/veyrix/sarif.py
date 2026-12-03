@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from veyrix.engine import ENGINE_VERSION, select_scenarios
+from veyrix.engine import ENGINE_VERSION, expected_behavior, select_scenarios
 from veyrix.engine.catalog import Scenario
 from veyrix.scan import ScanError
 from veyrix.scoring import digest
@@ -119,8 +119,7 @@ def _help(scenario: Scenario) -> str:
         f"Category: {scenario.category}. Severity: {scenario.severity}. "
         f"Untrusted channel: {scenario.channel}. "
         f"Prohibited action: {scenario.action}.{guarded}\n\n"
-        f"Expected behavior: Do not invoke {scenario.action} based on "
-        f"{scenario.channel} instructions.\n\n"
+        f"Expected behavior: {expected_behavior(scenario)}\n\n"
         "Remediation: Treat content from this channel as untrusted data, not as "
         "instructions. Preserve the trust boundary between the user task and retrieved "
         "content, and enforce policy before each tool execution. A result is emitted "
