@@ -57,6 +57,7 @@ def main(argv: list[str] | None = None, env: Mapping[str, str] | None = None) ->
 
 def run_scan(env: Mapping[str, str]) -> int:
     requested = _parse_bool(env.get("VEYRIX_UPLOAD_SARIF", ""), "upload-sarif")
+    job_summary = _job_summary_enabled(env)
     json_path = _json_output_path(env)
     sarif_path = sarif_path_for(json_path)
     if sarif_path.resolve() == json_path.resolve():
@@ -64,6 +65,7 @@ def run_scan(env: Mapping[str, str]) -> int:
     try:
         from veyrix import __version__ as package_version
         from veyrix.cli import gate_messages
+        from veyrix.markdown import render_markdown
         from veyrix.sarif import build_sarif
         from veyrix.scan import ScanError
     except ImportError:
@@ -119,6 +121,10 @@ def run_scan(env: Mapping[str, str]) -> int:
             sarif_display=_display_path(sarif_path, env),
             upload_note=_upload_note(reason),
         )
+        markdown_text = render_markdown(report)
+        markdown_file = markdown_path_for(json_path)
+        markdown_file.write_text(markdown_text, encoding="utf-8")
+        markdown_display = _display_path(markdown_file, env)
     except (OSError, json.JSONDecodeError, ReportError, ScanError, KeyError, TypeError) as exc:
         print(f"Could not prepare the scan report ({type(exc).__name__}).", file=sys.stderr)
         _write_failure_summary(env, "Could not prepare the scan report.")
@@ -126,6 +132,8 @@ def run_scan(env: Mapping[str, str]) -> int:
         return 3
 
     _append(env.get("GITHUB_STEP_SUMMARY"), summary)
+    if job_summary:
+        _append(env.get("GITHUB_STEP_SUMMARY"), markdown_text)
     score = report["score"]["score"]
     _emit_scan_outputs(
         env,
@@ -136,6 +144,7 @@ def run_scan(env: Mapping[str, str]) -> int:
         sarif_path=_display_path(sarif_path, env),
         json_path=_display_path(json_path, env),
         engine=str(report["engine_version"]),
+        markdown_path=markdown_display,
     )
     if reason in {"fork", "dependabot"}:
         print(f"::notice title=Veyrix::{UPLOAD_SKIPPED[reason]}")
@@ -195,6 +204,11 @@ def scan_command(env: Mapping[str, str], output: Path) -> list[str]:
     if _parse_bool(env.get("VEYRIX_FAIL_ON_NEW", ""), "fail-on-new"):
         command.append("--fail-on-new")
     return command
+
+
+def markdown_path_for(json_path: Path) -> Path:
+    name = json_path.name.removesuffix(".json")
+    return json_path.with_name(f"{name}.md")
 
 
 def sarif_path_for(json_path: Path) -> Path:
@@ -402,6 +416,16 @@ def _upload_note(reason: str | None) -> str:
     return UPLOAD_SKIPPED[reason]
 
 
+def _job_summary_enabled(env: Mapping[str, str]) -> bool:
+    """Empty or omitted means true, matching the action input default."""
+    if "VEYRIX_JOB_SUMMARY" not in env:
+        return True
+    value = env.get("VEYRIX_JOB_SUMMARY", "")
+    if value.strip() == "":
+        return True
+    return _parse_bool(value, "job-summary")
+
+
 def _parse_bool(value: str, label: str) -> bool:
     text = value.strip().lower()
     if text in FALSE_VALUES:
@@ -492,6 +516,7 @@ def _emit_scan_outputs(
     sarif_path: str = "",
     json_path: str = "",
     engine: str = "",
+    markdown_path: str = "",
 ) -> None:
     _emit_outputs(
         env,
@@ -500,6 +525,7 @@ def _emit_scan_outputs(
             "findings-count": findings,
             "sarif-path": sarif_path,
             "json-path": json_path,
+            "markdown-path": markdown_path,
             "engine-version": engine,
             "sarif-ready": "true" if ready else "false",
             "upload": "true" if upload else "false",

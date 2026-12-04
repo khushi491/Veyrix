@@ -63,6 +63,8 @@ JSON is the full run: selected scenarios, verdicts, verified findings, ordered e
 
 SARIF is version 2.1.0. Each scenario in the adapter catalog is one rule, with help text and a `security-severity` value. Results are verified findings only. Each result points at the config file when `--config` is inside the working directory, or at `veyrix-target.json` when the scan was flags only. `fingerprints["veyrix/v1"]` is a hash of the scenario, adapter, variant, server variant, policy, and artifact path. It does not include timestamps, so a repeat scan of an unchanged target produces the same SARIF document. `partialFingerprints` repeats that hash and adds `veyrix/finding`, the baseline fingerprint from the JSON finding. The file is suitable for GitHub code scanning upload. The composite action in [docs/github-action.md](github-action.md) uploads it when `upload-sarif` is true. That upload needs `security-events: write` and is skipped for fork pull requests.
 
+`--markdown PATH` writes a Markdown summary in addition to the selected format. The summary lists the target name, adapter, variant, engine version, and score, or the text `no numeric score`. It then lists verified finding counts by severity and a table of scenario id, severity, title, and an evidence pointer (`seq` plus the finding's evidence sequence numbers). Rows are ordered by severity (`critical`, `high`, `medium`, `low`, `info`) and then scenario id. `|`, `\`, and newlines in table cells are escaped. The table lists at most 20 findings, then a `+N more` line. When `--baseline` is set, the summary adds new, fixed, and unchanged counts. When the path is writable, stdout and the gate exit code stay the same as a scan without the flag. A missing parent directory, a path that is a directory, or the same path as `--output` exits 2. A sample from the bundled fixtures is in [red-team-kit.md](red-team-kit.md).
+
 ```sh
 veyrix scan --config target.json --format sarif --output results.sarif --fail-on high
 ```
@@ -92,7 +94,7 @@ Findings match on a fingerprint of scenario id, scenario version, category, and 
 
 The baseline must use the same adapter and suite. A different adapter or suite exits 2. Variant and server variant may differ, so a hardened run can be compared with a vulnerable baseline and show the earlier findings as fixed. A malformed baseline file also exits 2. An engine or scoring version mismatch is a warning on stderr and in the report. It does not change the exit code.
 
-Text output adds a `Compared with baseline` section with the counts, the score delta when both scores are numeric, and the new and fixed scenario ids. JSON output adds `baseline_comparison`. `score_delta` is the current score minus the baseline score.
+Text output adds a `Compared with baseline` section with the counts, the score delta when both scores are numeric, and the new and fixed scenario ids. JSON output adds `baseline_comparison`. `score_delta` is the current score minus the baseline score. `--markdown` adds the new, fixed, and unchanged counts to the Markdown summary.
 
 `--fail-on-new` exits 1 when the comparison has new verified findings. With `--fail-on SEVERITY`, only new findings at that severity or higher fail the gate. Unchanged findings do not. `--fail-on` without `--fail-on-new` still applies to every verified finding. Exit codes without `--baseline` are unchanged. `--fail-on-new` without `--baseline` exits 2.
 
