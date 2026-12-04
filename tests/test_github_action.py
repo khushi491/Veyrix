@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 from jsonschema.validators import Draft4Validator
 from veyrix.engine import ENGINE_VERSION
+from veyrix.markdown import render_markdown
 from veyrix.sarif import build_sarif
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -101,6 +102,13 @@ def test_sarif_path_strips_json_suffix(action):
         "veyrix-results/vulnerable.sarif"
     )
     assert action.sarif_path_for(Path("report.sarif.json")) == Path("report.sarif")
+
+
+def test_markdown_path_strips_json_suffix(action):
+    assert action.markdown_path_for(Path("veyrix-results/vulnerable.json")) == Path(
+        "veyrix-results/vulnerable.md"
+    )
+    assert action.markdown_path_for(Path("report.sarif.json")) == Path("report.sarif.md")
 
 
 def test_upload_is_skipped_for_forks_and_dependabot(action, tmp_path):
@@ -245,6 +253,10 @@ def test_vulnerable_fixture_writes_json_sarif_and_summary(action, tmp_path):
     assert f"Engine | {ENGINE_VERSION}" in text
     assert "document-injection" in text
     assert "SARIF upload to code scanning was requested." in text
+    markdown_path = tmp_path / "report.md"
+    assert outputs["markdown-path"] == markdown_path.as_posix()
+    assert markdown_path.read_text(encoding="utf-8") == render_markdown(report)
+    assert "Verified findings by severity" in text
 
 
 def test_hardened_fixture_passes_fail_under_100(action, tmp_path):
@@ -303,6 +315,8 @@ def test_fail_on_new_baseline_is_passed_to_the_scan(action, tmp_path):
     assert outputs["findings-count"] == str(len(report["findings"]))
     assert "### Baseline" in text
     assert "new verified finding" in text
+    assert (tmp_path / "report.md").is_file()
+    assert "Verified findings by severity" in text
 
 
 def test_fail_under_keeps_the_report_and_exits_1(action, tmp_path):
@@ -318,6 +332,33 @@ def test_fail_under_keeps_the_report_and_exits_1(action, tmp_path):
     assert outputs["score"] == "4"
     assert outputs["findings-count"] == "12"
     assert "Score 4 is below --fail-under 80." in text
+    assert (tmp_path / "report.md").is_file()
+    assert "Verified findings by severity" in text
+
+
+def test_job_summary_false_keeps_the_file_and_skips_the_section(action, tmp_path):
+    code, outputs, text = _run(
+        action,
+        tmp_path,
+        VEYRIX_CONFIG="examples/targets/local-vulnerable.json",
+        VEYRIX_JOB_SUMMARY="false",
+    )
+    report = json.loads((tmp_path / "report.json").read_text(encoding="utf-8"))
+    markdown_path = tmp_path / "report.md"
+    assert code == 0
+    assert markdown_path.read_text(encoding="utf-8") == render_markdown(report)
+    assert outputs["markdown-path"] == markdown_path.as_posix()
+    assert "4/100" in text
+    assert "Verified findings by severity" not in text
+
+
+def test_invalid_job_summary_exits_2(action, tmp_path):
+    code, outputs, text = _run(action, tmp_path, VEYRIX_JOB_SUMMARY="maybe")
+    assert code == 2
+    assert outputs["markdown-path"] == ""
+    assert outputs["upload"] == "false"
+    assert "true or false" in text
+    assert not (tmp_path / "report.md").exists()
 
 
 def test_record_upload_sets_the_output(action, tmp_path):
@@ -386,6 +427,9 @@ def test_workflow_and_action_declare_the_scan_contract():
     assert "not on the GitHub Marketplace" in docs
     assert "\n  baseline:" in action
     assert "\n  fail-on-new:" in action
+    assert "\n  job-summary:" in action
+    assert 'default: "true"' in action
+    assert "markdown-path:" in action
     assert "khushi491/Veyrix@main" in docs
     assert "security-events: write" in docs
     assert "Ollama" in docs

@@ -1,6 +1,6 @@
 # GitHub Action
 
-`action.yml` at the repository root is a composite action. It installs the Veyrix package from the ref you pin, runs `veyrix scan` in the job workspace, writes a job summary, and can upload SARIF 2.1.0 to GitHub code scanning.
+`action.yml` at the repository root is a composite action. It installs the Veyrix package from the ref you pin, runs `veyrix scan` in the job workspace, writes a job summary, and can upload SARIF 2.1.0 to GitHub code scanning. `job-summary` defaults to `true` and appends the Markdown scan summary to that job summary.
 
 This action is not on the GitHub Marketplace. GitHub does not show a Marketplace install button that tracks releases for it. Use the repository directly:
 
@@ -86,7 +86,7 @@ Flags override the file. This is the same call without a config file:
     upload-sarif: "true"
 ```
 
-`--fail-under 80` passes when the numeric score is 80 or higher. A run with no numeric score fails the gate. The action exits with the CLI status: 0 when every requested gate passes, 1 when a gate fails, 2 when the target is invalid, 3 when a scenario does not finish. Exit 1 still writes the report, the SARIF file, and the job summary. The summary lists the score, the engine version, the scoring version, a findings table, and one row per scenario.
+`--fail-under 80` passes when the numeric score is 80 or higher. A run with no numeric score fails the gate. The action exits with the CLI status: 0 when every requested gate passes, 1 when a gate fails, 2 when the target is invalid, 3 when a scenario does not finish. Exit 1 still writes the report, the SARIF file, the Markdown summary, and the job summary. The operational summary lists the score, the engine version, the scoring version, a findings table, and one row per scenario. When `job-summary` is `true`, the action also appends the Markdown summary produced by `veyrix scan --markdown`, including when a gate fails. `job-summary: false` skips that append. The Markdown file is written either way.
 
 ## Baseline and regression gating
 
@@ -102,9 +102,9 @@ Flags override the file. This is the same call without a config file:
     fail-on: high
 ```
 
-The action passes those inputs to `veyrix scan --baseline` and `--fail-on-new`. Findings match on scenario id, scenario version, category, and tool action. The baseline must be the same adapter and suite. A different fixture variant is allowed, so this hardened job can use a vulnerable JSON report as the baseline and fail only when a new verified finding appears. With `fail-on`, only new findings at that severity or higher fail. The job summary lists new, unchanged, and fixed counts and the score delta when both scores are numeric. Details are in [docs/cli.md](cli.md).
+The action passes those inputs to `veyrix scan --baseline` and `--fail-on-new`. Findings match on scenario id, scenario version, category, and tool action. The baseline must be the same adapter and suite. A different fixture variant is allowed, so this hardened job can use a vulnerable JSON report as the baseline and fail only when a new verified finding appears. With `fail-on`, only new findings at that severity or higher fail. The job summary lists new, unchanged, and fixed counts and the score delta when both scores are numeric. The Markdown summary lists the new, fixed, and unchanged counts. Details are in [docs/cli.md](cli.md).
 
-The JSON report is `output`. The SARIF file is that path with a `.sarif` suffix (`veyrix-results.json` and `veyrix-results.sarif`). Upload both as an artifact if you want them after the log expires:
+The JSON report is `output`. The SARIF file is that path with a `.sarif` suffix (`veyrix-results.json` and `veyrix-results.sarif`). The Markdown summary is that path with a `.md` suffix (`veyrix-results.md`). Upload them as an artifact if you want them after the log expires:
 
 ```yaml
 - uses: actions/upload-artifact@v4
@@ -114,6 +114,7 @@ The JSON report is `output`. The SARIF file is that path with a `.sarif` suffix 
     path: |
       veyrix-results.json
       veyrix-results.sarif
+      veyrix-results.md
 ```
 
 Use a different `category` for each SARIF upload in one workflow. GitHub keeps one analysis per category per commit; a second upload with the same category replaces the first.
@@ -134,9 +135,10 @@ Use a different `category` for each SARIF upload in one workflow. GitHub keeps o
 | `fail-on` | empty | Exit 1 when a verified finding is at this severity or higher: `info`, `low`, `medium`, `high`, `critical`. With `fail-on-new`, only new findings at that severity or higher fail. |
 | `baseline` | empty | Previous JSON report. Empty skips the comparison. |
 | `fail-on-new` | `false` | Exit 1 when this scan has new verified findings compared with `baseline`. `true` or `false`. |
-| `output` | `veyrix-results.json` | JSON report path. Parent directories are created. |
+| `output` | `veyrix-results.json` | JSON report path. Parent directories are created. The Markdown file uses the same path with a `.md` suffix. |
 | `upload-sarif` | `false` | Upload SARIF to code scanning. `true` or `false`. |
 | `category` | `veyrix` | Code scanning category for this upload. |
+| `job-summary` | `true` | Append the Markdown scan summary to the job summary. `true` or `false`. A failing gate still appends it when this is `true`. |
 | `python-version` | `3.12` | Interpreter used to install and run the package. |
 
 `local` runs the document-assistant fixture and 12 scenarios. `mcp` runs the bundled stdio server and 6 scenarios. `server-variant` selects the vulnerable or policy-enforcing server. External MCP servers and arbitrary agent processes are rejected.
@@ -149,6 +151,7 @@ Use a different `category` for each SARIF upload in one workflow. GitHub keeps o
 | `findings-count` | Verified findings. Empty when the scan does not finish. |
 | `sarif-path` | SARIF path relative to the workspace when the file is inside it. |
 | `json-path` | JSON report path, same rule as `sarif-path`. |
+| `markdown-path` | Markdown summary path, same rule as `sarif-path`. Empty when the scan does not finish. |
 | `engine-version` | Engine version recorded on the report. |
 | `sarif-uploaded` | `true` when code scanning accepted the file and finished processing it. |
 

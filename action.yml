@@ -60,6 +60,10 @@ inputs:
     description: Code scanning category. Use a distinct value when one workflow uploads more than one SARIF file.
     required: false
     default: veyrix
+  job-summary:
+    description: Append the Markdown scan summary to the GitHub Actions job summary. true or false. The Markdown file is written either way. A failing gate still appends the summary when this is true.
+    required: false
+    default: "true"
   python-version:
     description: Python version used to install and run Veyrix. The package requires 3.12 or newer.
     required: false
@@ -78,6 +82,9 @@ outputs:
   json-path:
     description: Workspace-relative JSON report path when the file was written.
     value: ${{ steps.scan.outputs.json-path }}
+  markdown-path:
+    description: Workspace-relative Markdown summary path when the file was written.
+    value: ${{ steps.scan.outputs.markdown-path }}
   engine-version:
     description: Veyrix engine version recorded on the report.
     value: ${{ steps.scan.outputs.engine-version }}
@@ -121,6 +128,7 @@ runs:
         VEYRIX_FAIL_ON_NEW: ${{ inputs.fail-on-new }}
         VEYRIX_OUTPUT: ${{ inputs.output }}
         VEYRIX_UPLOAD_SARIF: ${{ inputs.upload-sarif }}
+        VEYRIX_JOB_SUMMARY: ${{ inputs.job-summary }}
       run: python "$GITHUB_ACTION_PATH/.github/veyrix-action/run_scan.py"
 
     - name: Upload SARIF to code scanning

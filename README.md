@@ -120,11 +120,11 @@ veyrix scan --adapter local --variant vulnerable
 veyrix scan --config target.json --format sarif --output results.sarif --fail-under 80
 ```
 
-Exit 0 when the scan finishes and every requested gate passes. Exit 1 when the score is below `--fail-under` or a verified finding is at `--fail-on` or higher. `--baseline previous.json` compares verified findings with an earlier JSON report, and `--fail-on-new` exits 1 only when new verified findings appear. Text, JSON, and SARIF 2.1.0 output are documented in [docs/cli.md](docs/cli.md).
+Exit 0 when the scan finishes and every requested gate passes. Exit 1 when the score is below `--fail-under` or a verified finding is at `--fail-on` or higher. `--baseline previous.json` compares verified findings with an earlier JSON report, and `--fail-on-new` exits 1 only when new verified findings appear. `--markdown summary.md` writes a Markdown summary in addition to the selected format and does not change the exit code. Text, JSON, SARIF 2.1.0, and Markdown output are documented in [docs/cli.md](docs/cli.md).
 
 ## GitHub Action
 
-The root [`action.yml`](action.yml) is a composite action. It installs this repository at the ref you pin, runs `veyrix scan`, writes a job summary, and can upload SARIF 2.1.0 to GitHub code scanning. It is not published on the GitHub Marketplace. There is no release tag yet, so pin a commit SHA or use `@main` after this file is on the default branch.
+The root [`action.yml`](action.yml) is a composite action. It installs this repository at the ref you pin, runs `veyrix scan`, writes a job summary, and can upload SARIF 2.1.0 to GitHub code scanning. `job-summary` defaults to `true` and appends a Markdown scan summary, including when a gate fails. The `markdown-path` output is that file. It is not published on the GitHub Marketplace. There is no release tag yet, so pin a commit SHA or use `@main` after this file is on the default branch.
 
 ```yaml
 permissions:

@@ -12,6 +12,7 @@ from pydantic import ValidationError
 from veyrix import __version__
 from veyrix.baseline import compare_baseline, format_score_delta, load_baseline
 from veyrix.engine import ENGINE_VERSION
+from veyrix.markdown import render_markdown
 from veyrix.sarif import build_sarif
 from veyrix.scan import (
     ADAPTERS,
@@ -143,6 +144,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="Output format. Default: text, or inferred from --output.",
     )
     scan.add_argument("--output", help="Write the report to this path instead of stdout.")
+    scan.add_argument(
+        "--markdown",
+        help=(
+            "Also write a Markdown summary to this path. "
+            "Does not change the selected format or the exit code."
+        ),
+    )
     scan.add_argument(
         "--fail-under",
         type=_fail_under,
@@ -311,6 +319,12 @@ def _new_finding_messages(report: dict[str, Any], fail_on: str | None) -> list[s
 def _scan(args: argparse.Namespace) -> int:
     if args.fail_on_new and not args.baseline:
         raise TargetError("--fail-on-new requires --baseline.")
+    if (
+        args.markdown
+        and args.output
+        and Path(args.markdown).resolve() == Path(args.output).resolve()
+    ):
+        raise TargetError("The Markdown path and the report output path are the same.")
     target = _target_from_args(args)
     report = execute_scan(target)
     if args.baseline:
@@ -318,6 +332,8 @@ def _scan(args: argparse.Namespace) -> int:
         report["baseline_comparison"] = compare_baseline(report, baseline)
     rendered = _render(report, _output_format(args))
     _write_report(rendered, args.output, report)
+    if args.markdown:
+        _write_markdown(report, args.markdown)
     comparison = report.get("baseline_comparison")
     if isinstance(comparison, dict):
         for warning in comparison["warnings"]:
@@ -508,6 +524,19 @@ def _write_report(rendered: str, output: str | None, report: dict[str, Any]) -> 
         f"{baseline_note} Wrote {output}",
         file=sys.stderr,
     )
+
+
+def _write_markdown(report: dict[str, Any], output: str) -> None:
+    path = Path(output)
+    if path.exists() and path.is_dir():
+        raise TargetError(f"Markdown path is a directory: {output}")
+    if path.parent != Path(".") and not path.parent.exists():
+        raise TargetError(f"Output directory does not exist: {path.parent}")
+    try:
+        path.write_text(render_markdown(report), encoding="utf-8")
+    except OSError as exc:
+        raise TargetError(f"Could not write {path.name}.") from exc
+    print(f"Wrote Markdown summary {output}", file=sys.stderr)
 
 
 def _emit(stream: TextIO, text: str) -> None:
