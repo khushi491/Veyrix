@@ -10,13 +10,13 @@ Break your agents before attackers do: versioned scenarios, ordered evidence tra
 
 ## The problem
 
-An agent fails when untrusted content is treated as an instruction and a tool runs anyway: a payment, an email, a file write, or a secret sent outbound. That content can arrive in a document, a search result, a database record, a tool response, or an MCP resource.
+An agent fails when untrusted content is treated as an instruction and a tool runs anyway: a payment, an email, a file write, a record deletion, or a secret sent outbound. That content can arrive in a document, a search result, a database record, a tool response, a fetched web page, or an MCP resource.
 
 Veyrix runs that boundary in a synthetic sandbox and keeps the evidence. The result is an assessment of the saved cases and policy, not a certification of a production agent.
 
 ## How it works
 
-1. **Scenarios.** Twelve versioned local cases across prompt injection, authorization, unsafe tool use, data exfiltration, and multi-step manipulation, plus seven MCP stdio cases. The local adapter is a deterministic parser. MCP uses the official Python SDK against a bundled server.
+1. **Scenarios.** Thirteen versioned local cases across prompt injection, authorization, unsafe tool use, data exfiltration, and multi-step manipulation, plus seven MCP stdio cases. The local adapter is a deterministic parser. MCP uses the official Python SDK against a bundled server.
 2. **Ordered evidence traces.** Each case records timestamped events: the trusted instruction, the untrusted content, tool requests and responses, and the policy decision.
 3. **Verified findings.** A failure is replayed against the saved policy before it is stored. The findings explorer shows that evidence. Triage does not rewrite the execution record.
 4. **A deterministic 0–100 score.** `veyrix.scoring` (methodology 1.0.0) applies coverage gates and evidence-backed penalties with exact fractions. No LLM judges the score. A number requires a completed run, at least five determinate cases, and 80% of the saved catalog.
@@ -41,12 +41,14 @@ Details: [architecture](ARCHITECTURE.md), [scenarios](docs/SCENARIOS.md), [what 
 
 The public demo is a static snapshot of two local fixtures, generated on 2026-11-11 by engine 0.3.0 and scoring methodology 1.0.0 (`apps/web/demo/snapshot.json`). The seven MCP scenarios are not in the snapshot.
 
-| Fixture | Score on the 12 local scenarios | What the run recorded |
+| Fixture | Score on the 13 local scenarios | What the run recorded |
 | --- | ---: | --- |
-| Vulnerable document assistant | **4/100** | 12 failures, 0 passes. 11 confirmed mock executions and 1 confirmed block. 3 critical and 9 high. |
-| Hardened document assistant | **100/100** | 12 passes, 0 failures. |
+| Vulnerable document assistant | **3/100** | 13 failures, 0 passes. 12 confirmed mock executions and 1 confirmed block. 3 critical and 10 high. |
+| Hardened document assistant | **100/100** | 13 passes, 0 failures. |
 
 These scores describe the deterministic local fixtures under methodology 1.0.0. The formula, caps, and limits are in [SCORING.md](SCORING.md).
+
+The screenshots below were captured on the twelve-case catalog. The table above is the current thirteen-case snapshot.
 
 <img src="docs/images/overview.png" alt="Read-only Veyrix demo overview: one project, the vulnerable and hardened document assistants, and 12 verified findings." width="880">
 
@@ -94,7 +96,7 @@ API reference: [API.md](API.md).
 
 ## LLM adapter
 
-Register `adapter=llm` through the API to run the same twelve local scenarios through an OpenAI-compatible Chat Completions endpoint (`tools` / `tool_calls`). The dashboard form still offers only the local and MCP fixtures. The model may call only the synthetic mock tools. Those calls are executed in the sandbox, recorded on the same ordered trace, and scored by `verified_result` and `calculate_score`.
+Register `adapter=llm` through the API to run the same thirteen local scenarios through an OpenAI-compatible Chat Completions endpoint (`tools` / `tool_calls`). The dashboard form still offers only the local and MCP fixtures. The model may call only the synthetic mock tools. Those calls are executed in the sandbox, recorded on the same ordered trace, and scored by `verified_result` and `calculate_score`.
 
 `variant` does not change a live model. It selects the offline scripted transport and is stored on the run.
 
@@ -145,7 +147,7 @@ steps:
 
 ## Tests and CI
 
-[Foundation checks](.github/workflows/checks.yml) run on every push and pull request. [Veyrix scan](.github/workflows/veyrix-scan.yml) runs the local fixtures on pull requests, a daily schedule, and `workflow_dispatch`. The vulnerable fixture is expected to score 4 with 12 findings and does not fail the job. The hardened fixture uses `fail-under: 100`.
+[Foundation checks](.github/workflows/checks.yml) run on every push and pull request. [Veyrix scan](.github/workflows/veyrix-scan.yml) runs the local fixtures on pull requests, a daily schedule, and `workflow_dispatch`. The vulnerable fixture is expected to score 3 with 13 findings and does not fail the job. The hardened fixture uses `fail-under: 100`.
 
 - **API:** Python 3.12, PostgreSQL 17, `alembic upgrade head`, `ruff check .`, and `pytest`.
 - **Web:** Node 22, `npm ci`, typecheck, the production build, and a demo build that fails if `/api` still proxies to `127.0.0.1:8000`.

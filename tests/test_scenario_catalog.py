@@ -45,7 +45,7 @@ def test_catalog_projects_every_shipped_scenario():
     assert catalog["generator"] == "veyrix.scenario_catalog"
     assert catalog["engine_version"]
     assert any("make scenario-catalog" in note for note in catalog["notes"])
-    assert len(SCENARIOS) == 12
+    assert len(SCENARIOS) == 13
     assert len(MCP_SCENARIOS) == 7
     assert [item["id"] for item in catalog["scenarios"]] == [
         scenario.id for scenario in (*SCENARIOS, *MCP_SCENARIOS)
