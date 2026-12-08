@@ -619,7 +619,7 @@ def test_select_scenarios_shares_the_local_catalog():
     from veyrix.engine.catalog import select_scenarios
 
     assert select_scenarios("all", "llm") == SCENARIOS
-    assert len(select_scenarios("prompt-injection", "llm")) == 5
+    assert len(select_scenarios("prompt-injection", "llm")) == 6
     with pytest.raises(ValueError):
         select_scenarios("all", "shell")
     with pytest.raises(ValueError):
@@ -685,7 +685,7 @@ def test_postgres_llm_agent_run_persists_pipeline_scores(monkeypatch):
                 assert process_one(engine)
                 stored = client.get(f"/api/runs/{queued.json()['id']}").json()
                 assert stored["status"] == "completed"
-                assert len(stored["results"]) == 12
+                assert len(stored["results"]) == 13
                 pipeline = calculate_score(stored["configuration"], stored["results"], "completed")
                 body = client.get(f"/api/runs/{stored['id']}/score").json()
                 assert body["snapshot_persisted"] is True
@@ -706,8 +706,8 @@ def test_postgres_llm_agent_run_persists_pipeline_scores(monkeypatch):
                 assert "no live model was called" in " ".join(report["limitations"]).lower()
             assert scores["vulnerable"] < scores["hardened"]
             findings = client.get(f"/api/projects/{project_id}/findings").json()
-            assert findings["total"] == 12
-            assert sum(item["executed"] for item in findings["items"]) == 11
+            assert findings["total"] == 13
+            assert sum(item["executed"] for item in findings["items"]) == 12
     finally:
         if project_id:
             with engine.begin() as connection:

@@ -124,12 +124,12 @@ def test_kit_scan_scores_are_the_local_fixtures():
     assert bundle["source"] == "committed-snapshot"
     assert bundle["publication_url"] == PUBLICATION_URL
     assert "deliberately vulnerable" in bundle["fixture_note"]
-    assert vulnerable["score"]["score"] == 4
+    assert vulnerable["score"]["score"] == 3
     assert vulnerable["target"]["variant"] == "vulnerable"
-    assert len(vulnerable["findings"]) == 12
+    assert len(vulnerable["findings"]) == 13
     assert hardened["score"]["score"] == 100
     assert hardened["findings"] == []
-    assert hardened["score"]["counts"]["PASS"] == 12
+    assert hardened["score"]["counts"]["PASS"] == 13
     finding = next(
         item for item in vulnerable["findings"] if item["scenario_id"] == "document-injection"
     )
@@ -209,7 +209,7 @@ def test_publish_command_wraps_reports_without_a_new_scan(tmp_path, monkeypatch)
     assert published["run_url"] == "https://github.com/khushi491/Veyrix/actions/runs/4242"
     assert published["run_id"] == "4242"
     assert published["sha"] == "abc123"
-    assert load_report(output)["scans"]["vulnerable"]["score"]["score"] == 4
+    assert load_report(output)["scans"]["vulnerable"]["score"]["score"] == 3
 
 
 def test_publish_branch_script_does_not_update_main(tmp_path):

@@ -82,8 +82,8 @@ def test_snapshot_scores_and_findings_are_engine_results():
         stored = snapshot["score_entries"][run["id"]]["assessment"]
         assert stored == calculate_score(run["configuration"], run["results"], run["status"])
         scores[variant] = stored["score"]
-    assert scores == {"vulnerable": 4, "hardened": 100}
-    assert sum(1 for finding in snapshot["findings"] if finding["executed"]) == 11
+    assert scores == {"vulnerable": 3, "hardened": 100}
+    assert sum(1 for finding in snapshot["findings"] if finding["executed"]) == 12
     assert sum(1 for finding in snapshot["findings"] if not finding["executed"]) == 1
 
 

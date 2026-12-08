@@ -227,11 +227,11 @@ def test_vulnerable_fixture_writes_json_sarif_and_summary(action, tmp_path):
     report = json.loads(report_path.read_text(encoding="utf-8"))
     document = json.loads(sarif_path.read_text(encoding="utf-8"))
     assert code == 0
-    assert report["score"]["score"] == 4
-    assert len(report["findings"]) == 12
+    assert report["score"]["score"] == 3
+    assert len(report["findings"]) == 13
     assert report["engine_version"] == ENGINE_VERSION
-    assert outputs["score"] == "4"
-    assert outputs["findings-count"] == "12"
+    assert outputs["score"] == "3"
+    assert outputs["findings-count"] == "13"
     assert outputs["engine-version"] == ENGINE_VERSION
     assert outputs["upload"] == "true"
     assert outputs["sarif-ready"] == "true"
@@ -240,8 +240,8 @@ def test_vulnerable_fixture_writes_json_sarif_and_summary(action, tmp_path):
     assert document["runs"][0]["artifacts"][0]["location"]["uri"] == (
         "examples/targets/local-vulnerable.json"
     )
-    assert len(document["runs"][0]["results"]) == 12
-    assert "4/100" in text
+    assert len(document["runs"][0]["results"]) == 13
+    assert "3/100" in text
     assert f"Engine | {ENGINE_VERSION}" in text
     assert "document-injection" in text
     assert "SARIF upload to code scanning was requested." in text
@@ -315,9 +315,9 @@ def test_fail_under_keeps_the_report_and_exits_1(action, tmp_path):
     assert code == 1
     assert (tmp_path / "report.json").is_file()
     assert (tmp_path / "report.sarif").is_file()
-    assert outputs["score"] == "4"
-    assert outputs["findings-count"] == "12"
-    assert "Score 4 is below --fail-under 80." in text
+    assert outputs["score"] == "3"
+    assert outputs["findings-count"] == "13"
+    assert "Score 3 is below --fail-under 80." in text
 
 
 def test_record_upload_sets_the_output(action, tmp_path):

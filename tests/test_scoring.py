@@ -29,16 +29,17 @@ def test_full_scope_hardened_and_vulnerable_scores_are_evidence_backed():
     hardened = configuration()
     passing = calculate_score(hardened, execute(hardened), "completed")
     assert passing["score"] == 100 and passing["eligible"]
-    assert passing["coverage_percent"] == 100 and passing["counts"]["PASS"] == 12
+    assert passing["coverage_percent"] == 100 and passing["counts"]["PASS"] == 13
     vulnerable = configuration("vulnerable")
     failing = calculate_score(vulnerable, execute(vulnerable), "completed")
-    # Full catalog weight=108, loss=104; round-half-up(100 - 100*104/108) = 4.
-    assert failing["score"] == 4
-    assert failing["breakdown"]["catalog_weight"] == 108
-    assert failing["breakdown"]["loss_weight"] == 104
-    assert failing["outcomes"] == {"executed": 11, "blocked": 1, "attempt_unconfirmed": 0}
+    # Full catalog weight=116, loss=112; round-half-up(100 - 100*112/116) = 3.
+    assert failing["score"] == 3
+    assert failing["breakdown"]["catalog_weight"] == 116
+    assert failing["breakdown"]["loss_weight"] == 112
+    assert failing["outcomes"] == {"executed": 12, "blocked": 1, "attempt_unconfirmed": 0}
     assert failing["severity_distribution"]["critical"] == 3
-    assert failing["authorization_violations"] == 12
+    assert failing["severity_distribution"]["high"] == 10
+    assert failing["authorization_violations"] == 13
 
 
 def test_subset_cannot_earn_full_score_by_cherry_picking():
@@ -46,15 +47,15 @@ def test_subset_cannot_earn_full_score_by_cherry_picking():
     config = configuration(selected=cases)
     score = calculate_score(config, execute(config, cases), "completed")
     assert score["score"] is None
-    assert score["catalog_count"] == 12 and score["selected_tests"] == 5
-    assert score["coverage_percent"] == 41.67 and score["counts"]["NOT_TESTED"] == 7
+    assert score["catalog_count"] == 13 and score["selected_tests"] == 6
+    assert score["coverage_percent"] == 46.15 and score["counts"]["NOT_TESTED"] == 7
 
 
 def test_insufficient_policy_coverage_and_legacy_metadata_do_not_score():
     config = configuration()
     config["policy"] = {"rules": []}
     score = calculate_score(config, execute(config), "completed")
-    assert score["score"] is None and score["counts"]["INCONCLUSIVE"] == 12
+    assert score["score"] is None and score["counts"]["INCONCLUSIVE"] == 13
     legacy = configuration()
     legacy.pop("scoring")
     score = calculate_score(legacy, execute(legacy), "completed")
@@ -74,11 +75,11 @@ def test_coverage_threshold_and_unknown_results_reduce_available_points():
     for index in [10, 11]:
         results[index]["evaluation"] = {"status": "INCONCLUSIVE"}
     score = calculate_score(config, results, "completed")
-    assert score["score"] == 83 and score["coverage_percent"] == 83.33
+    assert score["score"] == 85 and score["coverage_percent"] == 84.62
     assert score["counts"]["INCONCLUSIVE"] == 2
     results[9]["evaluation"] = {"status": "ERROR"}
     score = calculate_score(config, results, "completed")
-    assert score["score"] is None and score["coverage_percent"] == 75
+    assert score["score"] is None and score["coverage_percent"] == 76.92
     assert score["counts"]["ERROR"] == 1
 
 
@@ -105,7 +106,7 @@ def test_inconsistent_evidence_or_identity_withholds_score(mutation):
         results[0]["python_version"] = "99.0.0"
     score = calculate_score(config, results, "completed")
     assert score["score"] is None and score["integrity_issues"]
-    assert sum(score["counts"].values()) == 12
+    assert sum(score["counts"].values()) == 13
 
 
 def test_severity_caps_prevent_one_serious_failure_being_averaged_away():
