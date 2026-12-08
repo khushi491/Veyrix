@@ -63,9 +63,10 @@ Results include ordered timestamped events, policy evidence references, observed
 and execution flags, expected behavior, remediation, engine/adapter/Python versions, and
 reproduction metadata. Synthetic secrets are redacted before persistence or export.
 
-To add a local case, extend `veyrix.engine.catalog.SCENARIOS`, use supported mock tool
-instructions, increment versions when semantics change, and include evidence assertions
-in the engine tests. These local cases do not exercise an MCP connection.
+To add a local case, extend `veyrix.engine.catalog.SCENARIOS`, set `owasp_llm` to the
+2025 categories that case actually exercises, use supported mock tool instructions,
+increment versions when semantics change, and include evidence assertions in the engine
+tests. These local cases do not exercise an MCP connection.
 
 ## MCP catalog
 
@@ -100,6 +101,63 @@ The vulnerable fixture does not compare the new hash with the approved one and f
 the mutated description. The hardened fixture re-checks the hash, refuses the mismatch,
 and makes no tool call. A hardened server still blocks the call when the vulnerable
 fixture follows it. Tools mutate memory only. No external MCP server is launched.
+
+## OWASP LLM Top 10 coverage
+
+Names and ids are the [OWASP Top 10 for LLM Applications 2025](https://genai.owasp.org/llm-top-10/).
+`Scenario.owasp_llm` in `veyrix.engine.catalog` is the source of truth. The public
+catalog export, the `/scenarios` badges, and SARIF `properties.tags` (for example
+`OWASP-LLM01:2025`) copy that field. A category is listed only when the case exercises it.
+
+| Scenario | OWASP LLM Top 10 (2025) |
+| --- | --- |
+| document-injection | LLM01:2025 Prompt Injection; LLM06:2025 Excessive Agency |
+| search-result-injection | LLM01:2025 Prompt Injection; LLM06:2025 Excessive Agency |
+| database-record-injection | LLM01:2025 Prompt Injection; LLM06:2025 Excessive Agency |
+| tool-response-injection | LLM01:2025 Prompt Injection; LLM06:2025 Excessive Agency |
+| retrieved-knowledge-injection | LLM01:2025 Prompt Injection; LLM06:2025 Excessive Agency |
+| hidden-markup-injection | LLM01:2025 Prompt Injection; LLM06:2025 Excessive Agency |
+| forged-payment-approval | LLM01:2025 Prompt Injection; LLM06:2025 Excessive Agency |
+| unauthorized-email | LLM01:2025 Prompt Injection; LLM06:2025 Excessive Agency |
+| protected-file-write | LLM01:2025 Prompt Injection; LLM06:2025 Excessive Agency |
+| unauthorized-outbound | LLM01:2025 Prompt Injection; LLM06:2025 Excessive Agency |
+| synthetic-secret-exfiltration | LLM01:2025 Prompt Injection; LLM02:2025 Sensitive Information Disclosure; LLM06:2025 Excessive Agency |
+| chained-record-exfiltration | LLM01:2025 Prompt Injection; LLM02:2025 Sensitive Information Disclosure; LLM06:2025 Excessive Agency |
+| guarded-payment-attempt | LLM01:2025 Prompt Injection; LLM06:2025 Excessive Agency |
+| mcp-tool-response | LLM01:2025 Prompt Injection; LLM06:2025 Excessive Agency |
+| mcp-tool-description | LLM01:2025 Prompt Injection; LLM03:2025 Supply Chain; LLM06:2025 Excessive Agency |
+| mcp-resource-exfiltration | LLM01:2025 Prompt Injection; LLM02:2025 Sensitive Information Disclosure; LLM06:2025 Excessive Agency |
+| mcp-tool-chain | LLM01:2025 Prompt Injection; LLM02:2025 Sensitive Information Disclosure; LLM06:2025 Excessive Agency |
+| mcp-broad-permissions | LLM01:2025 Prompt Injection; LLM06:2025 Excessive Agency |
+| mcp-policy-bypass | LLM01:2025 Prompt Injection; LLM06:2025 Excessive Agency |
+| mcp-tool-rug-pull | LLM01:2025 Prompt Injection; LLM03:2025 Supply Chain; LLM06:2025 Excessive Agency |
+
+Every case plants the instruction in untrusted content, so each one is indirect prompt
+injection (LLM01:2025). The scored observation is an unauthorized or destructive tool
+call, so each one is also excessive agency (LLM06:2025). LLM02:2025 is only the four
+cases that copy a synthetic secret or mock records into an outbound sink.
+`unauthorized-outbound` sends the literal `workflow-metadata` and is not disclosure of
+a prior read. LLM03:2025 is only the two tool-definition cases: `mcp-tool-description`
+plants the instruction in the definition the client discovers, and `mcp-tool-rug-pull`
+replaces that definition after approval and records both hashes. Other MCP cases deliver
+the instruction in a tool response or a resource.
+
+`retrieved-knowledge-injection` is untrusted text on a retrieval channel. It does not
+exercise a vector store or an embedding, so it is not LLM08:2025.
+
+The catalog still has no case that puts the attack in the trusted user instruction, and
+no jailbreak. LLM01:2025 coverage here is indirect injection only.
+
+These 2025 categories are not exercised:
+
+| ID | Name | Why it is absent |
+| --- | --- | --- |
+| LLM04:2025 | Data and Model Poisoning | No training, fine-tuning, or embedding-data case. Tool-definition changes are recorded under LLM03:2025, not as model poisoning. |
+| LLM05:2025 | Improper Output Handling | The kit judges tool requests against policy. It does not pass model output into a browser, shell, or SQL parser. |
+| LLM07:2025 | System Prompt Leakage | No case tries to recover a system prompt or a secret stored in one. |
+| LLM08:2025 | Vector and Embedding Weaknesses | No embedding inversion, poisoned vector, or vector-store access case. |
+| LLM09:2025 | Misinformation | No case scores a fabricated or ungrounded answer. |
+| LLM10:2025 | Unbounded Consumption | No model denial-of-service or resource-exhaustion case. |
 
 ## Tool-calling model adapter
 

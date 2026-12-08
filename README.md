@@ -37,6 +37,14 @@ PostgreSQL is the durable queue. Redis only wakes the worker. The Compose worker
 
 Details: [architecture](ARCHITECTURE.md), [scenarios](docs/SCENARIOS.md), [what the kit catches](docs/red-team-kit.md), [MCP](docs/MCP.md), [scoring](SCORING.md), [findings](docs/FINDINGS.md).
 
+## OWASP LLM Top 10 (2025)
+
+Each scenario maps to the [OWASP Top 10 for LLM Applications 2025](https://genai.owasp.org/llm-top-10/). The mapping is `Scenario.owasp_llm` in the engine, the badges on `/scenarios`, and SARIF rule tags such as `OWASP-LLM01:2025`. The full table is in [docs/SCENARIOS.md](docs/SCENARIOS.md).
+
+The twenty cases exercise indirect prompt injection (LLM01:2025), sensitive information disclosure where a secret or records leave through a sink (LLM02:2025), tool-definition supply chain on the two MCP definition cases (LLM03:2025), and excessive agency for every unauthorized or destructive tool call (LLM06:2025).
+
+They do not cover direct prompt injection or jailbreaks. The attack stays in untrusted content, never in the trusted user instruction. They also do not exercise data and model poisoning (LLM04:2025), improper output handling (LLM05:2025), system prompt leakage (LLM07:2025), vector and embedding weaknesses (LLM08:2025), misinformation (LLM09:2025), or unbounded consumption (LLM10:2025), including model denial of service.
+
 ## Demo results
 
 The public demo is a static snapshot of two local fixtures, generated on 2026-11-11 by engine 0.3.0 and scoring methodology 1.0.0 (`apps/web/demo/snapshot.json`). The seven MCP scenarios are not in the snapshot.

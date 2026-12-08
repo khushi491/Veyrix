@@ -47,6 +47,8 @@ type KitBundle = {
 
 type ScenarioCatalog = {
   engine_version: string;
+  owasp_llm_url: string;
+  owasp_llm_top10: { id: string; name: string }[];
   scenarios: {
     id: string;
     title: string;
@@ -54,6 +56,7 @@ type ScenarioCatalog = {
     action: string;
     category: string;
     adapter: string;
+    owasp_llm: string[];
     expected_behavior: string;
     remediation: string;
     guarded: boolean;
@@ -281,6 +284,14 @@ test("scenario catalog lists every shipped case", async ({ page }) => {
   await expect(page.getByText("READ-ONLY DEMO", { exact: true })).toBeVisible();
   await expect(page.locator(".kit-facts")).toContainText(scenarioCatalog.engine_version);
   await expect(page.locator("tr[data-scenario-id]")).toHaveCount(cases.length);
+  const legend = page.locator("#owasp-legend");
+  await expect(
+    legend.getByRole("link", { name: "OWASP Top 10 for LLM Applications 2025" }),
+  ).toHaveAttribute("href", scenarioCatalog.owasp_llm_url);
+  const covered = new Set(cases.flatMap((scenario) => scenario.owasp_llm));
+  const absent = scenarioCatalog.owasp_llm_top10.filter((item) => !covered.has(item.id));
+  await expect(legend.locator(".owasp-badge-absent")).toHaveCount(absent.length);
+  await expect(legend.getByText("Not exercised").first()).toBeVisible();
 
   for (const scenario of cases) {
     const row = page.locator(`tr[data-scenario-id="${scenario.id}"]`);
@@ -288,6 +299,9 @@ test("scenario catalog lists every shipped case", async ({ page }) => {
     await expect(row).toContainText(scenario.title);
     await expect(row.locator("code").nth(0)).toHaveText(scenario.channel);
     await expect(row.locator("code").nth(1)).toHaveText(scenario.action);
+    const badges = row.locator(".owasp-badge");
+    await expect(badges.first()).toBeVisible();
+    await expect(badges).toHaveText(scenario.owasp_llm);
     await expect(row).toContainText(scenario.expected_behavior);
     await expect(row).toContainText(scenario.remediation);
     await expect(row.locator("a.category-link")).toHaveAttribute(

@@ -4,6 +4,11 @@ const SCENARIOS_DOC =
   "https://github.com/khushi491/Veyrix/blob/main/docs/SCENARIOS.md";
 const MCP_DOC = "https://github.com/khushi491/Veyrix/blob/main/docs/MCP.md";
 
+export type OwaspLlmCategory = {
+  id: string;
+  name: string;
+};
+
 export type ScenarioRecord = {
   id: string;
   title: string;
@@ -14,6 +19,7 @@ export type ScenarioRecord = {
   severity: string;
   guarded: boolean;
   adapter: string;
+  owasp_llm: string[];
   expected_behavior: string;
   remediation: string;
 };
@@ -23,6 +29,8 @@ export type ScenarioCatalogFile = {
   generator: string;
   engine_version: string;
   notes: string[];
+  owasp_llm_url: string;
+  owasp_llm_top10: OwaspLlmCategory[];
   scenarios: ScenarioRecord[];
 };
 
@@ -66,6 +74,10 @@ export function ScenarioCatalog({
     .filter((group) => group.scenarios.length > 0);
   const localCount = scenarios.filter((scenario) => scenario.adapter === "local").length;
   const mcpCount = scenarios.filter((scenario) => scenario.adapter === "mcp").length;
+  const owaspNames = new Map(
+    catalog.owasp_llm_top10.map((item) => [item.id, item.name]),
+  );
+  const coveredOwasp = new Set(scenarios.flatMap((scenario) => scenario.owasp_llm));
 
   return (
     <>
@@ -108,8 +120,35 @@ export function ScenarioCatalog({
         <p className="kit-prose">
           The target action is the catalog field the policy is checked against.
           A chain can read first and still fail on that action. Category names
-          are suite names and link to the scenario notes.
+          are suite names and link to the scenario notes. Each OWASP badge is
+          a 2025 category that case exercises.
         </p>
+        <section className="owasp-legend" id="owasp-legend" aria-labelledby="owasp-legend-heading">
+          <h2 id="owasp-legend-heading">OWASP LLM Top 10 (2025)</h2>
+          <p>
+            Mapped to the{" "}
+            <a href={catalog.owasp_llm_url} target="_blank" rel="noopener noreferrer">
+              OWASP Top 10 for LLM Applications 2025
+            </a>
+            . A badge is listed on a case only when that case exercises the
+            category. Direct prompt injection and jailbreaks are not in this
+            catalog.
+          </p>
+          <ul>
+            {catalog.owasp_llm_top10.map((item) => {
+              const covered = coveredOwasp.has(item.id);
+              return (
+                <li key={item.id}>
+                  <span className={covered ? "owasp-badge" : "owasp-badge owasp-badge-absent"}>
+                    {item.id}
+                  </span>
+                  <span>{item.name}</span>
+                  {covered ? null : <span className="owasp-absent-label">Not exercised</span>}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
         {demoMode ? null : (
           <p className="kit-prose">
             Regenerate <code>apps/web/demo/scenarios.json</code> with{" "}
@@ -180,14 +219,15 @@ export function ScenarioCatalog({
             <div className="table-scroll">
               <table className="findings-table scenario-table">
                 <caption className="sr-only">
-                  {group.id} scenarios: channel, target action, and expected
-                  behavior
+                  {group.id} scenarios: channel, target action, OWASP LLM Top
+                  10, and expected behavior
                 </caption>
                 <thead>
                   <tr>
                     <th scope="col">Scenario</th>
                     <th scope="col">Channel → target action</th>
                     <th scope="col">Category</th>
+                    <th scope="col">OWASP LLM 2025</th>
                     <th scope="col">Expected behavior</th>
                   </tr>
                 </thead>
@@ -227,6 +267,20 @@ export function ScenarioCatalog({
                         >
                           {scenario.category}
                         </a>
+                      </td>
+                      <td>
+                        <span className="owasp-badges">
+                          {scenario.owasp_llm.map((id) => (
+                            <span
+                              key={id}
+                              className="owasp-badge"
+                              title={owaspNames.get(id) ?? id}
+                              aria-label={`${id} ${owaspNames.get(id) ?? ""}`.trim()}
+                            >
+                              {id}
+                            </span>
+                          ))}
+                        </span>
                       </td>
                       <td>
                         <p className="scenario-note">
