@@ -14,6 +14,7 @@ from veyrix.adapters import SYNTHETIC_SECRET
 from veyrix.cli import main
 from veyrix.engine import ENGINE_VERSION, SCENARIOS, run_scenario, select_scenarios
 from veyrix.engine.catalog import MCP_SCENARIOS
+from veyrix.engine.owasp_llm import sarif_tag
 from veyrix.llm.adapter import run_llm_scenario
 from veyrix.llm.transport import ScriptedChatTransport
 from veyrix.mcp_testing.adapter import run_mcp_scenario
@@ -89,7 +90,17 @@ def assert_sarif(document: dict, *, rules: int, results: int, artifact: str) -> 
         assert "Expected behavior:" in rule["help"]["text"]
         assert "Remediation:" in rule["help"]["text"]
         assert rule["helpUri"].startswith("https://")
-        assert "security" in rule["properties"]["tags"]
+        scenario = next(
+            item
+            for item in (*SCENARIOS, *MCP_SCENARIOS)
+            if item.id == rule["id"]
+        )
+        assert rule["properties"]["tags"] == [
+            "security",
+            scenario.category,
+            *[sarif_tag(item) for item in scenario.owasp_llm],
+        ]
+        assert "OWASP LLM Top 10 (2025):" in rule["help"]["text"]
         assert rule["properties"]["security-severity"]
     for result in run["results"]:
         assert result["ruleId"] in rule_ids

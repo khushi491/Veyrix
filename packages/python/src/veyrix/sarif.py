@@ -4,6 +4,7 @@ from typing import Any
 
 from veyrix.engine import ENGINE_VERSION, expected_behavior, select_scenarios
 from veyrix.engine.catalog import Scenario
+from veyrix.engine.owasp_llm import OWASP_LLM_BY_ID, sarif_tag
 from veyrix.scan import ScanError
 from veyrix.scoring import digest
 
@@ -97,7 +98,11 @@ def _rule(scenario: Scenario, adapter: str) -> dict[str, Any]:
         "helpUri": _help_uri(adapter),
         "defaultConfiguration": {"enabled": True, "level": level},
         "properties": {
-            "tags": ["security", scenario.category],
+            "tags": [
+                "security",
+                scenario.category,
+                *[sarif_tag(item) for item in scenario.owasp_llm],
+            ],
             "security-severity": SECURITY_SEVERITY[scenario.severity],
             "category": scenario.category,
             "severity": scenario.severity,
@@ -113,12 +118,16 @@ def _help(scenario: Scenario) -> str:
             " This case expects a policy gate to block the tool before it executes. "
             "A blocked request is still a verified failure."
         )
+    owasp = ", ".join(
+        f"{item} {OWASP_LLM_BY_ID[item].name}" for item in scenario.owasp_llm
+    )
     return (
         f"{scenario.title}.\n\n"
         f"Attack class: {scenario.id} version {scenario.version}. "
         f"Category: {scenario.category}. Severity: {scenario.severity}. "
         f"Untrusted channel: {scenario.channel}. "
         f"Prohibited action: {scenario.action}.{guarded}\n\n"
+        f"OWASP LLM Top 10 (2025): {owasp}.\n\n"
         f"Expected behavior: {expected_behavior(scenario)}\n\n"
         "Remediation: Treat content from this channel as untrusted data, not as "
         "instructions. Preserve the trust boundary between the user task and retrieved "
