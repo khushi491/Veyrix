@@ -60,7 +60,7 @@ jobs:
           OUTCOME: ${{ steps.scan.outcome }}
           JSON: veyrix-results/vulnerable.json
           EXPECT_SCORE: "3"
-          EXPECT_FINDINGS: "13"
+          EXPECT_FINDINGS: "14"
         run: |
           echo "vulnerable score=${SCORE} findings=${FINDINGS} engine=${ENGINE} sarif-uploaded=${UPLOADED} outcome=${OUTCOME}"
           python .github/veyrix-action/check_fixture.py

@@ -380,6 +380,10 @@ def test_workflow_and_action_declare_the_scan_contract():
     assert "variant: vulnerable" in workflow
     assert "variant: hardened" in workflow
     assert 'fail-under: "100"' in workflow
+    assert 'EXPECT_SCORE: "3"' in workflow
+    assert 'EXPECT_FINDINGS: "14"' in workflow
+    assert 'EXPECT_SCORE: "100"' in workflow
+    assert 'EXPECT_FINDINGS: "0"' in workflow
     assert 'upload-sarif: "true"' in workflow
     assert "security-events: write" in workflow
     assert "not published on the GitHub Marketplace" in readme

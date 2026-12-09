@@ -170,7 +170,7 @@ Use a different `category` for each SARIF upload in one workflow. GitHub keeps o
 | Vulnerable fixture | `adapter: local`, `variant: vulnerable` | none | SARIF uploaded as `veyrix-local-vulnerable` |
 | Hardened fixture | `adapter: local`, `variant: hardened` | `fail-under: 100` | not uploaded |
 
-On the current engine the vulnerable fixture scores **4/100** with **12** verified findings, and the hardened fixture scores **100/100** with **0** findings. The workflow fails if those results change. The vulnerable job stays green when findings exist, because no gate is set. The hardened job fails if the score drops below 100.
+On the current engine the vulnerable fixture scores **3/100** with **14** verified findings, and the hardened fixture scores **100/100** with **0** findings. The workflow fails if those results change. The vulnerable job stays green when findings exist, because no gate is set. The hardened job fails if the score drops below 100.
 
 Both jobs upload the JSON report and the SARIF file as artifacts (`veyrix-local-vulnerable` and `veyrix-local-hardened`).
 
