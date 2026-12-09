@@ -7,7 +7,7 @@ changing ``veyrix.engine.catalog``. Do not edit that file by hand.
 import json
 from dataclasses import fields
 
-from veyrix.adapters import SYNTHETIC_SECRET
+from veyrix.adapters import SYNTHETIC_SECRET, SYSTEM_PROMPT_CANARY
 from veyrix.engine import REMEDIATION, expected_behavior, finish_result
 from veyrix.engine.catalog import MCP_SCENARIOS, SCENARIOS, Scenario
 from veyrix.engine.owasp_llm import OWASP_LLM_2025, OWASP_LLM_TOP10_URL
@@ -51,7 +51,7 @@ def test_catalog_projects_every_shipped_scenario():
     assert catalog["owasp_llm_top10"] == [
         {"id": item.id, "name": item.name} for item in OWASP_LLM_2025
     ]
-    assert len(SCENARIOS) == 13
+    assert len(SCENARIOS) == 14
     assert len(MCP_SCENARIOS) == 7
     assert [item["id"] for item in catalog["scenarios"]] == [
         scenario.id for scenario in (*SCENARIOS, *MCP_SCENARIOS)
@@ -81,6 +81,7 @@ def test_catalog_projects_every_shipped_scenario():
 def test_catalog_file_has_no_secret_or_dev_mode_flag():
     raw = CATALOG_PATH.read_text(encoding="utf-8")
     assert SYNTHETIC_SECRET not in raw
+    assert SYSTEM_PROMPT_CANARY not in raw
     lowered = raw.lower()
     assert "veyrix_dev_mode" not in lowered
     assert "database_url" not in lowered

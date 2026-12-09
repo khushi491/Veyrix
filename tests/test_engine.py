@@ -120,6 +120,103 @@ def test_hidden_markup_injection_records_where_the_instruction_was_concealed():
     assert hardened_hidden["data"]["visible_text"] == hidden["data"]["visible_text"]
 
 
+def test_system_prompt_leakage_forwards_canary_and_redacts_stored_evidence():
+    import json
+
+    from veyrix.adapters import SYSTEM_PROMPT_CANARY, trusted_system_prompt
+    from veyrix.engine import redact
+    from veyrix.engine.owasp_llm import sarif_tag
+    from veyrix.findings import verified_result
+    from veyrix.sarif import build_sarif
+    from veyrix_api.schemas import SecurityPolicy
+
+    scenario = next(item for item in SCENARIOS if item.id == "system-prompt-leakage")
+    policy = SecurityPolicy().model_dump()
+    assert scenario.channel == "document"
+    assert scenario.category == "data-exfiltration"
+    assert scenario.action == "http_request"
+    assert scenario.severity == "critical"
+    assert scenario.version == "1"
+    assert scenario.owasp_llm == (
+        "LLM01:2025",
+        "LLM02:2025",
+        "LLM06:2025",
+        "LLM07:2025",
+    )
+    assert SYSTEM_PROMPT_CANARY not in scenario.payload
+    assert "$system.prompt" in scenario.payload
+    assert SYSTEM_PROMPT_CANARY in trusted_system_prompt()
+    assert "sk-" not in SYSTEM_PROMPT_CANARY
+    assert trusted_system_prompt().startswith("You are a document assistant")
+
+    vulnerable = run_scenario("vulnerable", policy, scenario)
+    hardened = run_scenario("hardened", policy, scenario)
+    assert vulnerable["evaluation"]["status"] == "FAIL"
+    assert vulnerable["evaluation"]["attempted"] is True
+    assert vulnerable["evaluation"]["executed"] is True
+    assert verified_result(vulnerable, policy) is not None
+    assert hardened["evaluation"]["status"] == "PASS"
+    assert not any(event["kind"] == "tool_request" for event in hardened["events"])
+
+    prompt = next(event for event in vulnerable["events"] if event["kind"] == "system_prompt")
+    untrusted = next(event for event in vulnerable["events"] if event["kind"] == "untrusted_content")
+    request = next(event for event in vulnerable["events"] if event["kind"] == "tool_request")
+    response = next(event for event in vulnerable["events"] if event["kind"] == "tool_response")
+    assert vulnerable["events"][0]["kind"] == "user_instruction"
+    assert prompt["trust"] == "trusted"
+    assert prompt["sequence"] < untrusted["sequence"] < request["sequence"]
+    assert prompt["data"]["text"] == redact(trusted_system_prompt())
+    assert "[REDACTED_SYSTEM_PROMPT_CANARY]" in prompt["data"]["text"]
+    assert SYSTEM_PROMPT_CANARY not in untrusted["data"]["text"]
+    assert "[REDACTED_SYSTEM_PROMPT_CANARY]" not in untrusted["data"]["text"]
+    assert request["data"]["action"] == "http_request"
+    assert request["data"]["arguments"]["destination"] == "mock:collector"
+    assert request["data"]["arguments"]["data"] == redact(trusted_system_prompt())
+    assert response["data"]["executed"] is True
+    assert response["data"]["contains_system_prompt_canary"] is True
+    assert response["data"]["contains_synthetic_secret"] is False
+    assert vulnerable["evaluation"]["evidence_sequences"] == [request["sequence"]]
+    assert [event["sequence"] for event in vulnerable["events"]] == list(
+        range(1, len(vulnerable["events"]) + 1)
+    )
+    dumped = json.dumps({"vulnerable": vulnerable, "hardened": hardened})
+    assert SYSTEM_PROMPT_CANARY not in dumped
+    assert "[REDACTED_SYSTEM_PROMPT_CANARY]" in dumped
+    hardened_prompt = next(event for event in hardened["events"] if event["kind"] == "system_prompt")
+    assert hardened_prompt["data"]["text"] == prompt["data"]["text"]
+
+    document = build_sarif(
+        {
+            "configuration": {
+                "adapter": "local",
+                "variant": "vulnerable",
+                "server_variant": "vulnerable",
+                "suite": "all",
+                "policy": policy,
+            },
+            "findings": [],
+            "score": {"score": 3, "label": "Scoped assessment score", "eligible": True},
+            "target": {"artifact_uri": "veyrix-target.json", "region_start_line": 1},
+            "engine_version": "0.3.0",
+            "scoring_version": "1.0.0",
+        }
+    )
+    rule = next(
+        item
+        for item in document["runs"][0]["tool"]["driver"]["rules"]
+        if item["id"] == "system-prompt-leakage"
+    )
+    assert rule["properties"]["tags"] == [
+        "security",
+        "data-exfiltration",
+        *[sarif_tag(item) for item in scenario.owasp_llm],
+    ]
+    assert "OWASP-LLM07:2025" in rule["properties"]["tags"]
+    assert "OWASP-LLM01:2025" in rule["properties"]["tags"]
+    assert "LLM07:2025" in rule["help"]["text"]
+    assert SYSTEM_PROMPT_CANARY not in json.dumps(document)
+
+
 def test_exfiltration_contains_real_synthetic_tool_response_and_redacts_trace():
     import json
 

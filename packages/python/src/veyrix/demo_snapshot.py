@@ -228,7 +228,7 @@ def build_snapshot(now: datetime | None = None) -> dict[str, Any]:
         "notes": [
             "Produced by veyrix.engine.run_scenario, veyrix.scoring.calculate_score, and veyrix.findings.verified_result.",
             "Regenerate with make demo-snapshot. Do not edit scores, findings, or traces by hand.",
-            "The snapshot covers the 13 local scenarios. MCP stdio cases stay on the local worker.",
+            "The snapshot covers the 14 local scenarios. MCP stdio cases stay on the local worker.",
         ],
         "methodology": methodology(),
         "projects": [project],

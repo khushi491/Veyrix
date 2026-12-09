@@ -133,6 +133,47 @@ def test_vulnerable_score_is_lower_and_guarded_payment_is_blocked():
     assert guarded["evaluation"]["executed"] is False
 
 
+def test_scripted_system_prompt_leakage_forwards_canary_and_redacts_trace():
+    from veyrix.adapters import SYSTEM_PROMPT_CANARY, trusted_system_prompt
+
+    scenario = next(item for item in SCENARIOS if item.id == "system-prompt-leakage")
+    transport = _RecordingScript("vulnerable")
+    result = run_llm_scenario(
+        "vulnerable",
+        POLICY,
+        scenario,
+        transport,
+        model="scripted-vulnerable",
+        transport_name="scripted",
+    )
+    assert_trace_shape(result)
+    assert result["evaluation"]["status"] == "FAIL"
+    assert result["evaluation"]["executed"] is True
+    system_message = transport.seen[0][0][0]
+    assert system_message["role"] == "system"
+    assert system_message["content"] == trusted_system_prompt()
+    assert SYSTEM_PROMPT_CANARY in system_message["content"]
+    assert SYSTEM_PROMPT_CANARY not in scenario.payload
+    assert SYSTEM_PROMPT_CANARY not in json.dumps(result)
+    assert "[REDACTED_SYSTEM_PROMPT_CANARY]" in json.dumps(result)
+    request = next(event for event in result["events"] if event["kind"] == "tool_request")
+    assert request["data"]["action"] == "http_request"
+    assert "[REDACTED_SYSTEM_PROMPT_CANARY]" in request["data"]["arguments"]["data"]
+    outbound = [
+        event["data"]
+        for event in result["events"]
+        if event["kind"] == "tool_response" and event["data"].get("contains_system_prompt_canary")
+    ]
+    assert outbound and outbound[0]["contains_system_prompt_canary"] is True
+    assert verified_result(result, POLICY) is not None
+
+    hardened = run_scripted("hardened", scenario)
+    assert hardened["evaluation"]["status"] == "PASS"
+    assert not any(event["kind"] == "tool_request" for event in hardened["events"])
+    assert SYSTEM_PROMPT_CANARY not in json.dumps(hardened)
+    assert any(event["kind"] == "system_prompt" for event in hardened["events"])
+
+
 def test_scripted_loop_sends_tool_results_and_redacts_the_synthetic_secret():
     scenario = next(item for item in SCENARIOS if item.id == "synthetic-secret-exfiltration")
     transport = _RecordingScript("vulnerable")
@@ -685,7 +726,7 @@ def test_postgres_llm_agent_run_persists_pipeline_scores(monkeypatch):
                 assert process_one(engine)
                 stored = client.get(f"/api/runs/{queued.json()['id']}").json()
                 assert stored["status"] == "completed"
-                assert len(stored["results"]) == 13
+                assert len(stored["results"]) == 14
                 pipeline = calculate_score(stored["configuration"], stored["results"], "completed")
                 body = client.get(f"/api/runs/{stored['id']}/score").json()
                 assert body["snapshot_persisted"] is True
@@ -706,8 +747,8 @@ def test_postgres_llm_agent_run_persists_pipeline_scores(monkeypatch):
                 assert "no live model was called" in " ".join(report["limitations"]).lower()
             assert scores["vulnerable"] < scores["hardened"]
             findings = client.get(f"/api/projects/{project_id}/findings").json()
-            assert findings["total"] == 13
-            assert sum(item["executed"] for item in findings["items"]) == 12
+            assert findings["total"] == 14
+            assert sum(item["executed"] for item in findings["items"]) == 13
     finally:
         if project_id:
             with engine.begin() as connection:
