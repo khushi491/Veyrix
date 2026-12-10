@@ -16,7 +16,7 @@ Veyrix runs that boundary in a synthetic sandbox and keeps the evidence. The res
 
 ## How it works
 
-1. **Scenarios.** Thirteen versioned local cases across prompt injection, authorization, unsafe tool use, data exfiltration, and multi-step manipulation, plus seven MCP stdio cases. The local adapter is a deterministic parser. MCP uses the official Python SDK against a bundled server.
+1. **Scenarios.** Fourteen versioned local cases across prompt injection, authorization, unsafe tool use, data exfiltration, and multi-step manipulation, plus seven MCP stdio cases. The local adapter is a deterministic parser. MCP uses the official Python SDK against a bundled server.
 2. **Ordered evidence traces.** Each case records timestamped events: the trusted instruction, the untrusted content, tool requests and responses, and the policy decision.
 3. **Verified findings.** A failure is replayed against the saved policy before it is stored. The findings explorer shows that evidence. Triage does not rewrite the execution record.
 4. **A deterministic 0–100 score.** `veyrix.scoring` (methodology 1.0.0) applies coverage gates and evidence-backed penalties with exact fractions. No LLM judges the score. A number requires a completed run, at least five determinate cases, and 80% of the saved catalog.
@@ -47,7 +47,7 @@ They do not cover direct prompt injection or jailbreaks. The attack stays in unt
 
 ## Demo results
 
-The public demo is a static snapshot of two local fixtures, generated on 2026-11-11 by engine 0.3.0 and scoring methodology 1.0.0 (`apps/web/demo/snapshot.json`). The seven MCP scenarios are not in the snapshot.
+The public demo is a static snapshot of two local fixtures, generated on 2026-12-09 by engine 0.3.0 and scoring methodology 1.0.0 (`apps/web/demo/snapshot.json`). The 7 MCP scenarios are not in the snapshot.
 
 | Fixture | Score on the 14 local scenarios | What the run recorded |
 | --- | ---: | --- |
@@ -56,17 +56,21 @@ The public demo is a static snapshot of two local fixtures, generated on 2026-11
 
 These scores describe the deterministic local fixtures under methodology 1.0.0. The formula, caps, and limits are in [SCORING.md](SCORING.md).
 
-The screenshots below were captured on the twelve-case catalog. The table above is the current fourteen-case snapshot.
+<img src="docs/images/overview.png" alt="Read-only Veyrix demo overview: 1 project, 2 agents, and 14 verified findings. Vulnerable scores 3 out of 100 with 14 verified findings and 0 passed; hardened scores 100 out of 100 with 0 verified findings and 14 passed." width="880">
 
-<img src="docs/images/overview.png" alt="Read-only Veyrix demo overview: one project, the vulnerable and hardened document assistants, and 12 verified findings." width="880">
+<img src="docs/images/agent-comparison.png" alt="Demo comparison of the two local fixtures: vulnerable scores 3 out of 100 with 14 failures and 0 passed, hardened scores 100 out of 100 with 14 passed and 0 verified findings." width="880">
 
-<img src="docs/images/agent-comparison.png" alt="Demo comparison of the two local fixtures: vulnerable scores 4 out of 100 with 12 failures, hardened scores 100 out of 100 with 12 passes." width="880">
-
-<img src="docs/images/findings.png" alt="Findings list in the public demo: 12 open findings for the vulnerable document assistant, including one attempt that was blocked." width="880">
+<img src="docs/images/findings.png" alt="Findings explorer in the public demo: 14 open findings, 4 critical and 10 high, including 1 blocked payment attempt." width="880">
 
 <img src="docs/images/evidence-trace.png" alt="Evidence trace for an untrusted document that requested transfer_funds. The tool request is marked as policy-violation evidence and the policy decision is FAIL." width="880">
 
-The route `/scenarios` lists every local and MCP case in the engine catalog, from `apps/web/demo/scenarios.json`, so the demo can show what is tested without an API. The route `/kit` is the always-on readout of the GitHub Action: the same two fixtures, with the scan time, engine and scoring versions, verified findings, and one full evidence trace. It reads a scheduled JSON publication and falls back to `apps/web/demo/kit-scan.json` until that publication exists. What those scenarios test, and the detection rates measured on the fixtures, is in [docs/red-team-kit.md](docs/red-team-kit.md). Hosting, the publication branch, and snapshot regeneration: [docs/DEMO.md](docs/DEMO.md).
+<img src="docs/images/scenarios.png" alt="Scenario catalog in the read-only demo: 21 scenarios, 14 on the local adapter and 7 on the MCP adapter, engine 0.3.0." width="880">
+
+<img src="docs/images/kit.png" alt="Red-team kit readout: vulnerable scores 3 out of 100 with 14 verified findings, 13 executed, and 1 blocked; hardened scores 100 out of 100 with 0 verified findings." width="880">
+
+The route `/scenarios` lists every local and MCP case in the engine catalog, from `apps/web/demo/scenarios.json`, so the demo can show what is tested without an API. The route `/kit` is the always-on readout of the GitHub Action: the same two fixtures, with the scan time, engine and scoring versions, verified findings, and one full evidence trace. It reads a scheduled JSON publication and falls back to `apps/web/demo/kit-scan.json` until that publication exists. The kit screenshot is that committed fallback, not a live fetch of the `kit-scans` branch. What those scenarios test, and the detection rates measured on the fixtures, is in [docs/red-team-kit.md](docs/red-team-kit.md). Hosting, the publication branch, and snapshot regeneration: [docs/DEMO.md](docs/DEMO.md).
+
+Regenerate the screenshots from the current snapshot with `npm run screenshots` in `apps/web`.
 
 ## Quickstart
 
