@@ -86,7 +86,8 @@ npm audit --omit=dev --audit-level=high
 `veyrix.engine.catalog`. `tests/test_demo_snapshot.py` checks the demo snapshot
 against a fresh run, `calculate_score`, and `verified_result`.
 `tests/test_scenario_catalog.py` fails if `scenarios.json` drifts from the engine
-catalog. The demo build omits the `/api` rewrite to FastAPI.
+catalog. `tests/test_readme_demo.py` fails if the README demo table or screenshot
+alt text disagrees with that snapshot. The demo build omits the `/api` rewrite to FastAPI.
 
 ## Browser smoke tests
 
@@ -116,6 +117,8 @@ regression tests.
 The `web-e2e` job in [`.github/workflows/checks.yml`](.github/workflows/checks.yml)
 installs Chromium and its system libraries, runs `npm run test:e2e`, and uploads
 the Playwright HTML report as the `playwright-report` artifact when that job fails.
+
+`npm run screenshots` uses that same demo server and writes `docs/images/` at 1440×1120 CSS pixels, device scale 2. It does not run in CI.
 
 ## Docker demonstration
 

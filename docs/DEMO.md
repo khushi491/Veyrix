@@ -23,7 +23,8 @@ make demo-snapshot
 
 That writes `apps/web/demo/snapshot.json`. Do not edit scores, findings, or traces in
 that file by hand. `tests/test_demo_snapshot.py` checks the file against a fresh run,
-`calculate_score`, and `verified_result`.
+`calculate_score`, and `verified_result`. Regenerate the README images with
+`npm run screenshots` from `apps/web` (static demo, no `VEYRIX_DEV_MODE`).
 
 ## Scenario catalog
 
