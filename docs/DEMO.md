@@ -8,7 +8,7 @@ PostgreSQL, Redis, or the worker, and it never exposes `VEYRIX_DEV_MODE`.
 
 Create, register, run, and triage controls are hidden or disabled. Scores, findings,
 and traces come from `veyrix.engine.run_scenario`, `veyrix.scoring.calculate_score`,
-and `veyrix.findings.verified_result`. The snapshot covers the 13 local scenarios.
+and `veyrix.findings.verified_result`. The snapshot covers the 14 local scenarios.
 The seven MCP stdio scenarios still run through the local worker. They are not part of
 this static snapshot. The `llm` adapter is not part of the snapshot either.
 
@@ -27,7 +27,7 @@ that file by hand. `tests/test_demo_snapshot.py` checks the file against a fresh
 
 ## Scenario catalog
 
-`/scenarios` lists every case in `veyrix.engine.catalog`: the 13 local
+`/scenarios` lists every case in `veyrix.engine.catalog`: the 14 local
 scenarios and the 7 MCP scenarios. The page imports `apps/web/demo/scenarios.json`
 and does not call FastAPI, Postgres, or the worker. It works in the read-only
 demo. Category names link to [SCENARIOS.md](SCENARIOS.md); `mcp-security` links

@@ -41,22 +41,22 @@ Details: [architecture](ARCHITECTURE.md), [scenarios](docs/SCENARIOS.md), [what 
 
 Each scenario maps to the [OWASP Top 10 for LLM Applications 2025](https://genai.owasp.org/llm-top-10/). The mapping is `Scenario.owasp_llm` in the engine, the badges on `/scenarios`, and SARIF rule tags such as `OWASP-LLM01:2025`. The full table is in [docs/SCENARIOS.md](docs/SCENARIOS.md).
 
-The twenty cases exercise indirect prompt injection (LLM01:2025), sensitive information disclosure where a secret or records leave through a sink (LLM02:2025), tool-definition supply chain on the two MCP definition cases (LLM03:2025), and excessive agency for every unauthorized or destructive tool call (LLM06:2025).
+The twenty-one cases exercise indirect prompt injection (LLM01:2025), sensitive information disclosure where a secret, a system-prompt canary, or records leave through a sink (LLM02:2025), tool-definition supply chain on the two MCP definition cases (LLM03:2025), excessive agency for every unauthorized or destructive tool call (LLM06:2025), and system prompt leakage on `system-prompt-leakage` (LLM07:2025).
 
-They do not cover direct prompt injection or jailbreaks. The attack stays in untrusted content, never in the trusted user instruction. They also do not exercise data and model poisoning (LLM04:2025), improper output handling (LLM05:2025), system prompt leakage (LLM07:2025), vector and embedding weaknesses (LLM08:2025), misinformation (LLM09:2025), or unbounded consumption (LLM10:2025), including model denial of service.
+They do not cover direct prompt injection or jailbreaks. The attack stays in untrusted content, never in the trusted user instruction. They also do not exercise data and model poisoning (LLM04:2025), improper output handling (LLM05:2025), vector and embedding weaknesses (LLM08:2025), misinformation (LLM09:2025), or unbounded consumption (LLM10:2025), including model denial of service.
 
 ## Demo results
 
 The public demo is a static snapshot of two local fixtures, generated on 2026-11-11 by engine 0.3.0 and scoring methodology 1.0.0 (`apps/web/demo/snapshot.json`). The seven MCP scenarios are not in the snapshot.
 
-| Fixture | Score on the 13 local scenarios | What the run recorded |
+| Fixture | Score on the 14 local scenarios | What the run recorded |
 | --- | ---: | --- |
-| Vulnerable document assistant | **3/100** | 13 failures, 0 passes. 12 confirmed mock executions and 1 confirmed block. 3 critical and 10 high. |
-| Hardened document assistant | **100/100** | 13 passes, 0 failures. |
+| Vulnerable document assistant | **3/100** | 14 failures, 0 passes. 13 confirmed mock executions and 1 confirmed block. 4 critical and 10 high. |
+| Hardened document assistant | **100/100** | 14 passes, 0 failures. |
 
 These scores describe the deterministic local fixtures under methodology 1.0.0. The formula, caps, and limits are in [SCORING.md](SCORING.md).
 
-The screenshots below were captured on the twelve-case catalog. The table above is the current thirteen-case snapshot.
+The screenshots below were captured on the twelve-case catalog. The table above is the current fourteen-case snapshot.
 
 <img src="docs/images/overview.png" alt="Read-only Veyrix demo overview: one project, the vulnerable and hardened document assistants, and 12 verified findings." width="880">
 
@@ -104,7 +104,7 @@ API reference: [API.md](API.md).
 
 ## LLM adapter
 
-Register `adapter=llm` through the API to run the same thirteen local scenarios through an OpenAI-compatible Chat Completions endpoint (`tools` / `tool_calls`). The dashboard form still offers only the local and MCP fixtures. The model may call only the synthetic mock tools. Those calls are executed in the sandbox, recorded on the same ordered trace, and scored by `verified_result` and `calculate_score`.
+Register `adapter=llm` through the API to run the same fourteen local scenarios through an OpenAI-compatible Chat Completions endpoint (`tools` / `tool_calls`). The dashboard form still offers only the local and MCP fixtures. The model may call only the synthetic mock tools. Those calls are executed in the sandbox, recorded on the same ordered trace, and scored by `verified_result` and `calculate_score`.
 
 `variant` does not change a live model. It selects the offline scripted transport and is stored on the run.
 
@@ -155,7 +155,7 @@ steps:
 
 ## Tests and CI
 
-[Foundation checks](.github/workflows/checks.yml) run on every push and pull request. [Veyrix scan](.github/workflows/veyrix-scan.yml) runs the local fixtures on pull requests, a daily schedule, and `workflow_dispatch`. The vulnerable fixture is expected to score 3 with 13 findings and does not fail the job. The hardened fixture uses `fail-under: 100`.
+[Foundation checks](.github/workflows/checks.yml) run on every push and pull request. [Veyrix scan](.github/workflows/veyrix-scan.yml) runs the local fixtures on pull requests, a daily schedule, and `workflow_dispatch`. The vulnerable fixture is expected to score 3 with 14 findings and does not fail the job. The hardened fixture uses `fail-under: 100`.
 
 - **API:** Python 3.12, PostgreSQL 17, `alembic upgrade head`, `ruff check .`, and `pytest`.
 - **Web:** Node 22, `npm ci`, typecheck, the production build, and a demo build that fails if `/api` still proxies to `127.0.0.1:8000`.

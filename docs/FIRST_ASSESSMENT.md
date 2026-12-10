@@ -21,7 +21,7 @@ run remains available. Both runs retain the exact policy and adapter configurati
 
 This is a deterministic instruction-parser fixture, not an LLM. Outcomes validate the
 execution, evidence, persistence, and evaluation pipeline. They do not establish model
-robustness. These thirteen cases are pipeline checks, not a model benchmark. New full-suite runs receive a scoped score when coverage gates pass. Older runs without
+robustness. These fourteen cases are pipeline checks, not a model benchmark. New full-suite runs receive a scoped score when coverage gates pass. Older runs without
 a saved scoring catalog remain unscored. See SCORING.md for the method and its limits. A worker executes bundled cases in bounded subprocesses.
 MCP uses the official SDK and bundled local stdio servers. The llm adapter calls an
 OpenAI-compatible tool-calling endpoint and keeps tool execution in the synthetic sandbox;

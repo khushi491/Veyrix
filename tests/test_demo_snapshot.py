@@ -2,7 +2,7 @@
 
 import json
 
-from veyrix.adapters import SYNTHETIC_SECRET
+from veyrix.adapters import SYNTHETIC_SECRET, SYSTEM_PROMPT_CANARY
 from veyrix.demo_snapshot import SNAPSHOT_PATH, build_snapshot
 from veyrix.engine import SCENARIOS, run_scenario
 from veyrix.findings import verified_result
@@ -83,13 +83,14 @@ def test_snapshot_scores_and_findings_are_engine_results():
         assert stored == calculate_score(run["configuration"], run["results"], run["status"])
         scores[variant] = stored["score"]
     assert scores == {"vulnerable": 3, "hardened": 100}
-    assert sum(1 for finding in snapshot["findings"] if finding["executed"]) == 12
+    assert sum(1 for finding in snapshot["findings"] if finding["executed"]) == 13
     assert sum(1 for finding in snapshot["findings"] if not finding["executed"]) == 1
 
 
 def test_snapshot_redacts_the_synthetic_secret_and_has_no_dev_credentials():
     raw = SNAPSHOT_PATH.read_text(encoding="utf-8")
     assert SYNTHETIC_SECRET not in raw
+    assert SYSTEM_PROMPT_CANARY not in raw
     assert "[REDACTED_SYNTHETIC_SECRET]" in raw
     lowered = raw.lower()
     assert "veyrix_dev_mode" not in lowered

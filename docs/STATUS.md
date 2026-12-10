@@ -10,7 +10,7 @@ Tasks are committed and pushed individually after verification.
    and JSON assessment export. Execution uses a durable background worker with subprocess timeouts.
 4. Worker lifecycle: queued/running/terminal progress, cancellation, exclusive claims,
    expired-lease recovery, bounded child processes and restricted Compose worker.
-5. Scenario catalog: 13 versioned cases across 5 categories; in-memory files, records,
+5. Scenario catalog: 14 versioned cases across 5 categories; in-memory files, records,
    payment ledger, email/outbound sinks; chained tool responses; synthetic secret redaction;
    suite selection; guarded execution distinguishes attempted from executed violations.
 6. MCP: official SDK stdio client, seven versioned scenarios, tool discovery and resources,

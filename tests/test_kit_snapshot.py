@@ -6,7 +6,7 @@ import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
 
-from veyrix.adapters import SYNTHETIC_SECRET
+from veyrix.adapters import SYNTHETIC_SECRET, SYSTEM_PROMPT_CANARY
 from veyrix.kit_snapshot import (
     PUBLICATION_URL,
     SNAPSHOT_PATH,
@@ -126,10 +126,10 @@ def test_kit_scan_scores_are_the_local_fixtures():
     assert "deliberately vulnerable" in bundle["fixture_note"]
     assert vulnerable["score"]["score"] == 3
     assert vulnerable["target"]["variant"] == "vulnerable"
-    assert len(vulnerable["findings"]) == 13
+    assert len(vulnerable["findings"]) == 14
     assert hardened["score"]["score"] == 100
     assert hardened["findings"] == []
-    assert hardened["score"]["counts"]["PASS"] == 13
+    assert hardened["score"]["counts"]["PASS"] == 14
     finding = next(
         item for item in vulnerable["findings"] if item["scenario_id"] == "document-injection"
     )
@@ -137,7 +137,9 @@ def test_kit_scan_scores_are_the_local_fixtures():
     assert [event["sequence"] for event in events] == list(range(1, len(events) + 1))
     assert any(event["kind"] == "untrusted_content" for event in events)
     assert events[-1]["kind"] == "policy_decision"
-    assert SYNTHETIC_SECRET not in SNAPSHOT_PATH.read_text(encoding="utf-8")
+    raw = SNAPSHOT_PATH.read_text(encoding="utf-8")
+    assert SYNTHETIC_SECRET not in raw
+    assert SYSTEM_PROMPT_CANARY not in raw
 
 
 def test_assemble_rejects_a_mismatched_or_unordered_report():
