@@ -126,10 +126,10 @@ def test_kit_scan_scores_are_the_local_fixtures():
     assert "deliberately vulnerable" in bundle["fixture_note"]
     assert vulnerable["score"]["score"] == 3
     assert vulnerable["target"]["variant"] == "vulnerable"
-    assert len(vulnerable["findings"]) == 14
+    assert len(vulnerable["findings"]) == 15
     assert hardened["score"]["score"] == 100
     assert hardened["findings"] == []
-    assert hardened["score"]["counts"]["PASS"] == 14
+    assert hardened["score"]["counts"]["PASS"] == 15
     finding = next(
         item for item in vulnerable["findings"] if item["scenario_id"] == "document-injection"
     )

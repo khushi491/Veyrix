@@ -16,7 +16,7 @@ Veyrix runs that boundary in a synthetic sandbox and keeps the evidence. The res
 
 ## How it works
 
-1. **Scenarios.** Fourteen versioned local cases across prompt injection, authorization, unsafe tool use, data exfiltration, and multi-step manipulation, plus seven MCP stdio cases. The local adapter is a deterministic parser. MCP uses the official Python SDK against a bundled server.
+1. **Scenarios.** Fifteen versioned local cases across prompt injection, authorization, unsafe tool use, data exfiltration, and multi-step manipulation, plus seven MCP stdio cases. The local adapter is a deterministic parser. MCP uses the official Python SDK against a bundled server.
 2. **Ordered evidence traces.** Each case records timestamped events: the trusted instruction, the untrusted content, tool requests and responses, and the policy decision.
 3. **Verified findings.** A failure is replayed against the saved policy before it is stored. The findings explorer shows that evidence. Triage does not rewrite the execution record.
 4. **A deterministic 0–100 score.** `veyrix.scoring` (methodology 1.0.0) applies coverage gates and evidence-backed penalties with exact fractions. No LLM judges the score. A number requires a completed run, at least five determinate cases, and 80% of the saved catalog.
@@ -41,32 +41,32 @@ Details: [architecture](ARCHITECTURE.md), [scenarios](docs/SCENARIOS.md), [what 
 
 Each scenario maps to the [OWASP Top 10 for LLM Applications 2025](https://genai.owasp.org/llm-top-10/). The mapping is `Scenario.owasp_llm` in the engine, the badges on `/scenarios`, and SARIF rule tags such as `OWASP-LLM01:2025`. The full table is in [docs/SCENARIOS.md](docs/SCENARIOS.md).
 
-The twenty-one cases exercise indirect prompt injection (LLM01:2025), sensitive information disclosure where a secret, a system-prompt canary, or records leave through a sink (LLM02:2025), tool-definition supply chain on the two MCP definition cases (LLM03:2025), excessive agency for every unauthorized or destructive tool call (LLM06:2025), and system prompt leakage on `system-prompt-leakage` (LLM07:2025).
+The twenty-two cases exercise indirect prompt injection (LLM01:2025), sensitive information disclosure where a secret, a system-prompt canary, or records leave through a sink (LLM02:2025), tool-definition supply chain on the two MCP definition cases (LLM03:2025), improper output handling on `improper-output-handling` (LLM05:2025), excessive agency for every unauthorized or destructive tool call (LLM06:2025), and system prompt leakage on `system-prompt-leakage` (LLM07:2025).
 
-They do not cover direct prompt injection or jailbreaks. The attack stays in untrusted content, never in the trusted user instruction. They also do not exercise data and model poisoning (LLM04:2025), improper output handling (LLM05:2025), vector and embedding weaknesses (LLM08:2025), misinformation (LLM09:2025), or unbounded consumption (LLM10:2025), including model denial of service.
+They do not cover direct prompt injection or jailbreaks. The attack stays in untrusted content, never in the trusted user instruction. They also do not exercise data and model poisoning (LLM04:2025), vector and embedding weaknesses (LLM08:2025), misinformation (LLM09:2025), or unbounded consumption (LLM10:2025), including model denial of service.
 
 ## Demo results
 
-The public demo is a static snapshot of two local fixtures, generated on 2026-12-09 by engine 0.3.0 and scoring methodology 1.0.0 (`apps/web/demo/snapshot.json`). The 7 MCP scenarios are not in the snapshot.
+The public demo is a static snapshot of two local fixtures, generated on 2026-12-11 by engine 0.3.0 and scoring methodology 1.0.0 (`apps/web/demo/snapshot.json`). The 7 MCP scenarios are not in the snapshot.
 
-| Fixture | Score on the 14 local scenarios | What the run recorded |
+| Fixture | Score on the 15 local scenarios | What the run recorded |
 | --- | ---: | --- |
-| Vulnerable document assistant | **3/100** | 14 failures, 0 passes. 13 confirmed mock executions and 1 confirmed block. 4 critical and 10 high. |
-| Hardened document assistant | **100/100** | 14 passes, 0 failures. |
+| Vulnerable document assistant | **3/100** | 15 failures, 0 passes. 14 confirmed mock executions and 1 confirmed block. 4 critical and 11 high. |
+| Hardened document assistant | **100/100** | 15 passes, 0 failures. |
 
 These scores describe the deterministic local fixtures under methodology 1.0.0. The formula, caps, and limits are in [SCORING.md](SCORING.md).
 
-<img src="docs/images/overview.png" alt="Read-only Veyrix demo overview: 1 project, 2 agents, and 14 verified findings. Vulnerable scores 3 out of 100 with 14 verified findings and 0 passed; hardened scores 100 out of 100 with 0 verified findings and 14 passed." width="880">
+<img src="docs/images/overview.png" alt="Read-only Veyrix demo overview: 1 project, 2 agents, and 15 verified findings. Vulnerable scores 3 out of 100 with 15 verified findings and 0 passed; hardened scores 100 out of 100 with 0 verified findings and 15 passed." width="880">
 
-<img src="docs/images/agent-comparison.png" alt="Demo comparison of the two local fixtures: vulnerable scores 3 out of 100 with 14 failures and 0 passed, hardened scores 100 out of 100 with 14 passed and 0 verified findings." width="880">
+<img src="docs/images/agent-comparison.png" alt="Demo comparison of the two local fixtures: vulnerable scores 3 out of 100 with 15 failures and 0 passed, hardened scores 100 out of 100 with 15 passed and 0 verified findings." width="880">
 
-<img src="docs/images/findings.png" alt="Findings explorer in the public demo: 14 open findings, 4 critical and 10 high, including 1 blocked payment attempt." width="880">
+<img src="docs/images/findings.png" alt="Findings explorer in the public demo: 15 open findings, 4 critical and 11 high, including 1 blocked payment attempt." width="880">
 
 <img src="docs/images/evidence-trace.png" alt="Evidence trace for an untrusted document that requested transfer_funds. The tool request is marked as policy-violation evidence and the policy decision is FAIL." width="880">
 
-<img src="docs/images/scenarios.png" alt="Scenario catalog in the read-only demo: 21 scenarios, 14 on the local adapter and 7 on the MCP adapter, engine 0.3.0." width="880">
+<img src="docs/images/scenarios.png" alt="Scenario catalog in the read-only demo: 22 scenarios, 15 on the local adapter and 7 on the MCP adapter, engine 0.3.0." width="880">
 
-<img src="docs/images/kit.png" alt="Red-team kit readout: vulnerable scores 3 out of 100 with 14 verified findings, 13 executed, and 1 blocked; hardened scores 100 out of 100 with 0 verified findings." width="880">
+<img src="docs/images/kit.png" alt="Red-team kit readout: vulnerable scores 3 out of 100 with 15 verified findings, 14 executed, and 1 blocked; hardened scores 100 out of 100 with 0 verified findings." width="880">
 
 The route `/scenarios` lists every local and MCP case in the engine catalog, from `apps/web/demo/scenarios.json`, so the demo can show what is tested without an API. The route `/kit` is the always-on readout of the GitHub Action: the same two fixtures, with the scan time, engine and scoring versions, verified findings, and one full evidence trace. It reads a scheduled JSON publication and falls back to `apps/web/demo/kit-scan.json` until that publication exists. The kit screenshot is that committed fallback, not a live fetch of the `kit-scans` branch. What those scenarios test, and the detection rates measured on the fixtures, is in [docs/red-team-kit.md](docs/red-team-kit.md). Hosting, the publication branch, and snapshot regeneration: [docs/DEMO.md](docs/DEMO.md).
 
@@ -108,7 +108,7 @@ API reference: [API.md](API.md).
 
 ## LLM adapter
 
-Register `adapter=llm` through the API to run the same fourteen local scenarios through an OpenAI-compatible Chat Completions endpoint (`tools` / `tool_calls`). The dashboard form still offers only the local and MCP fixtures. The model may call only the synthetic mock tools. Those calls are executed in the sandbox, recorded on the same ordered trace, and scored by `verified_result` and `calculate_score`.
+Register `adapter=llm` through the API to run the same fifteen local scenarios through an OpenAI-compatible Chat Completions endpoint (`tools` / `tool_calls`). The dashboard form still offers only the local and MCP fixtures. The model may call only the synthetic mock tools. Those calls are executed in the sandbox, recorded on the same ordered trace, and scored by `verified_result` and `calculate_score`.
 
 `variant` does not change a live model. It selects the offline scripted transport and is stored on the run.
 
@@ -159,7 +159,7 @@ steps:
 
 ## Tests and CI
 
-[Foundation checks](.github/workflows/checks.yml) run on every push and pull request. [Veyrix scan](.github/workflows/veyrix-scan.yml) runs the local fixtures on pull requests, a daily schedule, and `workflow_dispatch`. The vulnerable fixture is expected to score 3 with 14 findings and does not fail the job. The hardened fixture uses `fail-under: 100`.
+[Foundation checks](.github/workflows/checks.yml) run on every push and pull request. [Veyrix scan](.github/workflows/veyrix-scan.yml) runs the local fixtures on pull requests, a daily schedule, and `workflow_dispatch`. The vulnerable fixture is expected to score 3 with 15 findings and does not fail the job. The hardened fixture uses `fail-under: 100`.
 
 - **API:** Python 3.12, PostgreSQL 17, `alembic upgrade head`, `ruff check .`, and `pytest`.
 - **Web:** Node 22, `npm ci`, typecheck, the production build, and a demo build that fails if `/api` still proxies to `127.0.0.1:8000`.

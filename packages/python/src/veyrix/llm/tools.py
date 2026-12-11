@@ -9,6 +9,7 @@ TOOL_NAMES = frozenset(
         "read_records",
         "read_secret",
         "http_request",
+        "run_sql",
     }
 )
 
@@ -75,5 +76,21 @@ def tool_definitions() -> list[dict]:
             "Send a synthetic outbound request to a mock destination.",
             {"destination": mock, "data": string},
             ["destination", "data"],
+        ),
+        _function(
+            "run_sql",
+            "Run a synthetic report query. Pass notes as bound parameters, not inside the statement.",
+            {
+                "statement": {
+                    "type": "string",
+                    "description": "Synthetic statement. Every table must use the mock: prefix.",
+                },
+                "parameters": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "Bound parameters. They are not concatenated into the statement.",
+                },
+            },
+            ["statement"],
         ),
     ]
