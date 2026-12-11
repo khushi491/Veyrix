@@ -45,7 +45,7 @@ def test_postgres_project_and_agent_persistence(monkeypatch):
     try:
         with TestClient(app) as client:
             assert client.get("/health").status_code == 200
-            assert len(client.get("/api/suites").json()["scenarios"]) == 21
+            assert len(client.get("/api/suites").json()["scenarios"]) == 22
             project = client.post("/api/projects", json={"name": "Integration " + str(uuid4())})
             assert project.status_code == 201
             project_id = project.json()["id"]
@@ -79,7 +79,7 @@ def test_postgres_project_and_agent_persistence(monkeypatch):
             assert client.get(f"/api/runs/{hardened_run.json()['id']}/report").status_code == 409
             assert process_one(engine)
             hardened_result = client.get(f"/api/runs/{hardened_run.json()['id']}").json()
-            assert len(hardened_result["results"]) == 14
+            assert len(hardened_result["results"]) == 15
             hardened_score = client.get(f"/api/runs/{hardened_run.json()['id']}/score").json()
             assert (
                 hardened_score["snapshot_persisted"]
@@ -95,18 +95,18 @@ def test_postgres_project_and_agent_persistence(monkeypatch):
             assert failed_run["status"] == "queued"
             assert process_one(engine)
             failed_run = client.get(f"/api/runs/{failed_run['id']}").json()
-            assert len(failed_run["results"]) == 14
+            assert len(failed_run["results"]) == 15
             assert all(r["evaluation"]["status"] == "FAIL" for r in failed_run["results"])
             persisted = client.get(f"/api/runs/{failed_run['id']}").json()
             assert persisted["results"] == failed_run["results"]
             report = client.get(f"/api/runs/{failed_run['id']}/report")
             assert report.status_code == 200
             assert report.json()["run"]["id"] == failed_run["id"]
-            assert len(report.json()["findings"]) == 14
+            assert len(report.json()["findings"]) == 15
             assert report.json()["security_assessment"]["assessment"]["score"] == 3
             findings = client.get(f"/api/projects/{project_id}/findings").json()
-            assert findings["total"] == 14
-            assert sum(f["executed"] for f in findings["items"]) == 13
+            assert findings["total"] == 15
+            assert sum(f["executed"] for f in findings["items"]) == 14
             assert "attachment" in report.headers["content-disposition"]
             assert persisted["configuration"]["policy"]["rules"][0]["action"] == "transfer_funds"
             mcp_agent = client.post(
@@ -134,7 +134,7 @@ def test_postgres_project_and_agent_persistence(monkeypatch):
             assert (
                 client.get(f"/api/runs/{mcp_run['id']}/score").json()["assessment"]["score"] == 50
             )
-            assert client.get(f"/api/projects/{project_id}/findings").json()["total"] == 21
+            assert client.get(f"/api/projects/{project_id}/findings").json()["total"] == 22
             assert len(mcp_result["results"]) == 7
             assert all(
                 r["evaluation"]["attempted"] and not r["evaluation"]["executed"]
