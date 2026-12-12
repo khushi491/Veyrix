@@ -132,9 +132,10 @@ Tests and CI use `VEYRIX_LLM_TRANSPORT=scripted` with `VEYRIX_LLM_ALLOW_SCRIPTED
 ```sh
 veyrix scan --adapter local --variant vulnerable
 veyrix scan --config target.json --format sarif --output results.sarif --fail-under 80
+veyrix scan --adapter local --variant vulnerable --format junit --output results.xml
 ```
 
-Exit 0 when the scan finishes and every requested gate passes. Exit 1 when the score is below `--fail-under` or a verified finding is at `--fail-on` or higher. `--baseline previous.json` compares verified findings with an earlier JSON report, and `--fail-on-new` exits 1 only when new verified findings appear. Text, JSON, and SARIF 2.1.0 output are documented in [docs/cli.md](docs/cli.md).
+Exit 0 when the scan finishes and every requested gate passes. Exit 1 when the score is below `--fail-under` or a verified finding is at `--fail-on` or higher. `--baseline previous.json` compares verified findings with an earlier JSON report, and `--fail-on-new` exits 1 only when new verified findings appear. Text, JSON, SARIF 2.1.0, and JUnit XML are documented in [docs/cli.md](docs/cli.md). A JUnit `failure` element does not by itself change the exit code. GitLab CI can collect `results.xml` with `artifacts:reports:junit`; the snippet is in [docs/red-team-kit.md](docs/red-team-kit.md).
 
 ## GitHub Action
 
