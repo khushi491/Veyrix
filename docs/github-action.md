@@ -54,7 +54,7 @@ jobs:
   scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: khushi491/Veyrix@main
         with:
           config: veyrix.json
@@ -107,7 +107,7 @@ The action passes those inputs to `veyrix scan --baseline` and `--fail-on-new`. 
 The JSON report is `output`. The SARIF file is that path with a `.sarif` suffix (`veyrix-results.json` and `veyrix-results.sarif`). Upload both as an artifact if you want them after the log expires:
 
 ```yaml
-- uses: actions/upload-artifact@v4
+- uses: actions/upload-artifact@v7
   if: success() || failure()
   with:
     name: veyrix-scan

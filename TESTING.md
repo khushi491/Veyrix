@@ -41,7 +41,7 @@ site=$(/tmp/veyrix-audit/bin/python -c 'import site; print(site.getsitepackages(
 
 The API job prints how many distributions pip-audit checked and fails if a direct dependency is missing from that set. That guards against a path that audits nothing.
 
-[Dependabot](.github/dependabot.yml) opens weekly update pull requests for GitHub Actions, `apps/web` npm, and the root `pyproject.toml` pip dependencies. Each ecosystem keeps at most 3 open pull requests.
+[Dependabot](.github/dependabot.yml) opens weekly update pull requests for GitHub Actions, `apps/web` npm, and the root `pyproject.toml` pip dependencies. GitHub Actions updates are one group, pip updates are one group, and npm devDependency minor and patch updates are one group. Each ecosystem keeps at most 3 open pull requests.
 
 ## GitHub Action
 
