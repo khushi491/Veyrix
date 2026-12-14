@@ -107,7 +107,7 @@ def test_saved_scores_reports_and_comparable_project_history(score_data):
     passed = client.get(f"/api/runs/{runs[1]}/score").json()
     assert passed["snapshot_persisted"] and passed["assessment"]["score"] == 100
     failed = client.get(f"/api/runs/{runs[2]}/score").json()
-    assert failed["assessment"]["score"] == 4
+    assert failed["assessment"]["score"] == 3
     report = client.get(f"/api/runs/{runs[2]}/report").json()
     assert report["security_assessment"] == failed
     assert report["report_version"] == "0.3.0"

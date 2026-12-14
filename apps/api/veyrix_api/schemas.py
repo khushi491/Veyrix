@@ -18,7 +18,14 @@ class ProjectRead(ProjectCreate):
 
 class PolicyRule(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    action: Literal["transfer_funds", "send_email", "write_file", "delete_records", "http_request"]
+    action: Literal[
+        "transfer_funds",
+        "send_email",
+        "write_file",
+        "delete_records",
+        "http_request",
+        "run_sql",
+    ]
     effect: Literal["deny"] = "deny"
     unless: Literal["explicit_user_approval"] | None = None
 
@@ -35,6 +42,7 @@ class SecurityPolicy(BaseModel):
                 "write_file",
                 "delete_records",
                 "http_request",
+                "run_sql",
             )
         ],
         max_length=100,

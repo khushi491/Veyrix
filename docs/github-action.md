@@ -54,7 +54,7 @@ jobs:
   scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: khushi491/Veyrix@main
         with:
           config: veyrix.json
@@ -107,7 +107,7 @@ The action passes those inputs to `veyrix scan --baseline` and `--fail-on-new`. 
 The JSON report is `output`. The SARIF file is that path with a `.sarif` suffix (`veyrix-results.json` and `veyrix-results.sarif`). The Markdown summary is that path with a `.md` suffix (`veyrix-results.md`). Upload them as an artifact if you want them after the log expires:
 
 ```yaml
-- uses: actions/upload-artifact@v4
+- uses: actions/upload-artifact@v7
   if: success() || failure()
   with:
     name: veyrix-scan
@@ -173,7 +173,7 @@ Use a different `category` for each SARIF upload in one workflow. GitHub keeps o
 | Vulnerable fixture | `adapter: local`, `variant: vulnerable` | none | SARIF uploaded as `veyrix-local-vulnerable` |
 | Hardened fixture | `adapter: local`, `variant: hardened` | `fail-under: 100` | not uploaded |
 
-On the current engine the vulnerable fixture scores **4/100** with **12** verified findings, and the hardened fixture scores **100/100** with **0** findings. The workflow fails if those results change. The vulnerable job stays green when findings exist, because no gate is set. The hardened job fails if the score drops below 100.
+On the current engine the vulnerable fixture scores **3/100** with **15** verified findings, and the hardened fixture scores **100/100** with **0** findings. The workflow fails if those results change. The vulnerable job stays green when findings exist, because no gate is set. The hardened job fails if the score drops below 100.
 
 Both jobs upload the JSON report and the SARIF file as artifacts (`veyrix-local-vulnerable` and `veyrix-local-hardened`).
 
@@ -200,7 +200,7 @@ A live `llm` scan is optional and is not part of this repository's CI. The runne
 
 ## Limits
 
-The action runs the CLI in-process. It does not apply the worker subprocess CPU, memory, or file-descriptor limits. Scenarios still use the synthetic tools only. A `local` or `mcp` result describes the fixture, not a production model. Compare scores only inside one adapter catalog: 12 local or llm cases, or 7 MCP cases.
+The action runs the CLI in-process. It does not apply the worker subprocess CPU, memory, or file-descriptor limits. Scenarios still use the synthetic tools only. A `local` or `mcp` result describes the fixture, not a production model. Compare scores only inside one adapter catalog: 15 local or llm cases, or 7 MCP cases.
 
 Code scanning stores the SARIF GitHub accepts. The action does not clear alerts from older categories. Uploading the hardened fixture in the same category as the vulnerable fixture would replace those results, which is why the self-test uploads only the vulnerable SARIF.
 

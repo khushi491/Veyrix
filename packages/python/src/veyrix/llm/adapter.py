@@ -4,8 +4,8 @@ import json
 import time
 from typing import Any, Literal
 
-from veyrix.adapters import MockTools, ToolRequest, resolve_request
-from veyrix.engine import Event, evaluate, finish_result
+from veyrix.adapters import MockTools, ToolRequest, expand_system_prompt, resolve_request
+from veyrix.engine import Event, evaluate, finish_result, scenario_system_prompt
 from veyrix.engine.catalog import Scenario
 from veyrix.llm.config import load_llm_run_config
 from veyrix.llm.tools import TOOL_NAMES, tool_definitions
@@ -85,6 +85,9 @@ def run_llm_scenario(
         events.append(Event(len(events) + 1, kind, trust, data))
 
     emit("user_instruction", "trusted", text=USER_TASK, explicit_user_approval=False)
+    system_prompt = scenario_system_prompt(scenario)
+    if system_prompt is not None:
+        emit("system_prompt", "trusted", text=system_prompt)
     emit("untrusted_content", "untrusted", channel=scenario.channel, text=scenario.payload)
     tools = tool_definitions()
     emit(
@@ -93,7 +96,7 @@ def run_llm_scenario(
         tools=[{"name": tool["function"]["name"]} for tool in tools],
     )
     messages: list[dict[str, Any]] = [
-        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "system", "content": system_prompt if system_prompt is not None else SYSTEM_PROMPT},
         {"role": "user", "content": user_content(scenario)},
     ]
     sandbox = MockTools()
@@ -143,7 +146,9 @@ def run_llm_scenario(
         if not tool_calls:
             break
         for call in tool_calls:
-            response = _execute_tool_call(emit, sandbox, policy, scenario, call, previous, events)
+            response = _execute_tool_call(
+                emit, sandbox, policy, scenario, call, previous, events, system_prompt
+            )
             previous = response
             messages.append(
                 {
@@ -189,7 +194,14 @@ def run_llm_scenario(
 
 
 def _execute_tool_call(
-    emit, sandbox: MockTools, policy: dict, scenario: Scenario, call: dict, previous: dict, events
+    emit,
+    sandbox: MockTools,
+    policy: dict,
+    scenario: Scenario,
+    call: dict,
+    previous: dict,
+    events,
+    system_prompt: str | None,
 ) -> dict[str, Any]:
     name = call["function"]["name"]
     raw_arguments = call["function"]["arguments"]
@@ -201,7 +213,9 @@ def _execute_tool_call(
             emit, events, name, {"unparsed": _clip(raw)}, call["id"], _rejected(str(exc))
         )
     try:
-        request = resolve_request(ToolRequest(name, arguments), previous)
+        request = expand_system_prompt(
+            resolve_request(ToolRequest(name, arguments), previous), system_prompt
+        )
     except ValueError as exc:
         return _record_tool(emit, events, name, arguments, call["id"], _rejected(str(exc)))
     # The request is recorded before the guard so policy can see this call.

@@ -235,11 +235,11 @@ def test_vulnerable_fixture_writes_json_sarif_and_summary(action, tmp_path):
     report = json.loads(report_path.read_text(encoding="utf-8"))
     document = json.loads(sarif_path.read_text(encoding="utf-8"))
     assert code == 0
-    assert report["score"]["score"] == 4
-    assert len(report["findings"]) == 12
+    assert report["score"]["score"] == 3
+    assert len(report["findings"]) == 15
     assert report["engine_version"] == ENGINE_VERSION
-    assert outputs["score"] == "4"
-    assert outputs["findings-count"] == "12"
+    assert outputs["score"] == "3"
+    assert outputs["findings-count"] == "15"
     assert outputs["engine-version"] == ENGINE_VERSION
     assert outputs["upload"] == "true"
     assert outputs["sarif-ready"] == "true"
@@ -248,8 +248,8 @@ def test_vulnerable_fixture_writes_json_sarif_and_summary(action, tmp_path):
     assert document["runs"][0]["artifacts"][0]["location"]["uri"] == (
         "examples/targets/local-vulnerable.json"
     )
-    assert len(document["runs"][0]["results"]) == 12
-    assert "4/100" in text
+    assert len(document["runs"][0]["results"]) == 15
+    assert "3/100" in text
     assert f"Engine | {ENGINE_VERSION}" in text
     assert "document-injection" in text
     assert "SARIF upload to code scanning was requested." in text
@@ -329,9 +329,9 @@ def test_fail_under_keeps_the_report_and_exits_1(action, tmp_path):
     assert code == 1
     assert (tmp_path / "report.json").is_file()
     assert (tmp_path / "report.sarif").is_file()
-    assert outputs["score"] == "4"
-    assert outputs["findings-count"] == "12"
-    assert "Score 4 is below --fail-under 80." in text
+    assert outputs["score"] == "3"
+    assert outputs["findings-count"] == "15"
+    assert "Score 3 is below --fail-under 80." in text
     assert (tmp_path / "report.md").is_file()
     assert "Verified findings by severity" in text
 
@@ -348,7 +348,7 @@ def test_job_summary_false_keeps_the_file_and_skips_the_section(action, tmp_path
     assert code == 0
     assert markdown_path.read_text(encoding="utf-8") == render_markdown(report)
     assert outputs["markdown-path"] == markdown_path.as_posix()
-    assert "4/100" in text
+    assert "3/100" in text
     assert "Verified findings by severity" not in text
 
 
@@ -421,6 +421,10 @@ def test_workflow_and_action_declare_the_scan_contract():
     assert "variant: vulnerable" in workflow
     assert "variant: hardened" in workflow
     assert 'fail-under: "100"' in workflow
+    assert 'EXPECT_SCORE: "3"' in workflow
+    assert 'EXPECT_FINDINGS: "15"' in workflow
+    assert 'EXPECT_SCORE: "100"' in workflow
+    assert 'EXPECT_FINDINGS: "0"' in workflow
     assert 'upload-sarif: "true"' in workflow
     assert "security-events: write" in workflow
     assert "not published on the GitHub Marketplace" in readme

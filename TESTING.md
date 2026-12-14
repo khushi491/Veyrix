@@ -41,7 +41,7 @@ site=$(/tmp/veyrix-audit/bin/python -c 'import site; print(site.getsitepackages(
 
 The API job prints how many distributions pip-audit checked and fails if a direct dependency is missing from that set. That guards against a path that audits nothing.
 
-[Dependabot](.github/dependabot.yml) opens weekly update pull requests for GitHub Actions, `apps/web` npm, and the root `pyproject.toml` pip dependencies. Each ecosystem keeps at most 3 open pull requests.
+[Dependabot](.github/dependabot.yml) opens weekly update pull requests for GitHub Actions, `apps/web` npm, and the root `pyproject.toml` pip dependencies. GitHub Actions updates are one group, pip updates are one group, and npm devDependency minor and patch updates are one group. Each ecosystem keeps at most 3 open pull requests.
 
 ## GitHub Action
 
@@ -86,7 +86,8 @@ npm audit --omit=dev --audit-level=high
 `veyrix.engine.catalog`. `tests/test_demo_snapshot.py` checks the demo snapshot
 against a fresh run, `calculate_score`, and `verified_result`.
 `tests/test_scenario_catalog.py` fails if `scenarios.json` drifts from the engine
-catalog. The demo build omits the `/api` rewrite to FastAPI.
+catalog. `tests/test_readme_demo.py` fails if the README demo table or screenshot
+alt text disagrees with that snapshot. The demo build omits the `/api` rewrite to FastAPI.
 
 ## Browser smoke tests
 
@@ -116,6 +117,8 @@ regression tests.
 The `web-e2e` job in [`.github/workflows/checks.yml`](.github/workflows/checks.yml)
 installs Chromium and its system libraries, runs `npm run test:e2e`, and uploads
 the Playwright HTML report as the `playwright-report` artifact when that job fails.
+
+`npm run screenshots` uses that same demo server and writes `docs/images/` at 1440×1120 CSS pixels, device scale 2. It does not run in CI.
 
 ## Docker demonstration
 

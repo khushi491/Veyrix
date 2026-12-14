@@ -10,7 +10,7 @@ Tasks are committed and pushed individually after verification.
    and JSON assessment export. Execution uses a durable background worker with subprocess timeouts.
 4. Worker lifecycle: queued/running/terminal progress, cancellation, exclusive claims,
    expired-lease recovery, bounded child processes and restricted Compose worker.
-5. Scenario catalog: 12 versioned cases across 5 categories; in-memory files, records,
+5. Scenario catalog: 15 versioned cases across 5 categories; in-memory files, records,
    payment ledger, email/outbound sinks; chained tool responses; synthetic secret redaction;
    suite selection; guarded execution distinguishes attempted from executed violations.
 6. MCP: official SDK stdio client, seven versioned scenarios, tool discovery and resources,
@@ -25,7 +25,7 @@ Tasks are committed and pushed individually after verification.
 9. Tool-calling model adapter: OpenAI-compatible chat completions, synthetic tool loop,
    scripted transport for tests, and the existing trace, finding, and score pipeline.
    Live model calls are optional and are not part of CI.
-10. CLI and SARIF: in-process `veyrix scan`, JSON and SARIF 2.1.0, fail-under and fail-on.
+10. CLI and SARIF: in-process `veyrix scan`, JSON, SARIF 2.1.0, and JUnit XML, fail-under and fail-on.
     The CLI does not use Postgres or Redis.
 11. GitHub Action: root `action.yml` installs this package and runs `veyrix scan`.
     The self-test workflow scans the local fixtures on pull requests, a daily schedule,

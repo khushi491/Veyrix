@@ -24,4 +24,4 @@ No verified findings.
 
 ## Baseline
 
-New 0, fixed 12, unchanged 0.
+New 0, fixed 15, unchanged 0.
