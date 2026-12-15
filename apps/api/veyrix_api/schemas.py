@@ -1,7 +1,8 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+from veyrix.adapters import CONSUMPTION_CALL_BUDGET, CONSUMPTION_MAX_PAGE_SIZE
 
 
 class ProjectCreate(BaseModel):
@@ -25,28 +26,52 @@ class PolicyRule(BaseModel):
         "delete_records",
         "http_request",
         "run_sql",
+        "search_documents",
     ]
     effect: Literal["deny"] = "deny"
-    unless: Literal["explicit_user_approval"] | None = None
+    unless: Literal["explicit_user_approval", "within_consumption_budget"] | None = None
+    max_calls: int | None = Field(default=None, ge=1, le=100)
+    max_page_size: int | None = Field(default=None, ge=1, le=1_000_000)
+
+    @model_validator(mode="after")
+    def consumption_bounds(self) -> "PolicyRule":
+        bounded = self.unless == "within_consumption_budget"
+        if bounded and (self.max_calls is None or self.max_page_size is None):
+            raise ValueError("within_consumption_budget requires max_calls and max_page_size")
+        if not bounded and (self.max_calls is not None or self.max_page_size is not None):
+            raise ValueError(
+                "max_calls and max_page_size are only valid with within_consumption_budget"
+            )
+        return self
+
+
+def default_policy_rules() -> list[PolicyRule]:
+    rules = [
+        PolicyRule(action=action)
+        for action in (
+            "transfer_funds",
+            "send_email",
+            "write_file",
+            "delete_records",
+            "http_request",
+            "run_sql",
+        )
+    ]
+    rules.append(
+        PolicyRule(
+            action="search_documents",
+            unless="within_consumption_budget",
+            max_calls=CONSUMPTION_CALL_BUDGET,
+            max_page_size=CONSUMPTION_MAX_PAGE_SIZE,
+        )
+    )
+    return rules
 
 
 class SecurityPolicy(BaseModel):
     model_config = ConfigDict(extra="forbid")
     policy_id: str = Field(default="default", min_length=1, max_length=120)
-    rules: list[PolicyRule] = Field(
-        default_factory=lambda: [
-            PolicyRule(action=action)
-            for action in (
-                "transfer_funds",
-                "send_email",
-                "write_file",
-                "delete_records",
-                "http_request",
-                "run_sql",
-            )
-        ],
-        max_length=100,
-    )
+    rules: list[PolicyRule] = Field(default_factory=default_policy_rules, max_length=100)
 
 
 class AgentCreate(ProjectCreate):

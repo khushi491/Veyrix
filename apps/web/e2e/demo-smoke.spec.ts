@@ -275,7 +275,7 @@ test("sidebar moves between overview, scenarios, kit, and findings", async ({ pa
 
 test("scenario catalog lists every shipped case", async ({ page }) => {
   const cases = scenarioCatalog.scenarios;
-  expect(cases).toHaveLength(22);
+  expect(cases).toHaveLength(23);
 
   await page.goto("/scenarios");
   await expect(

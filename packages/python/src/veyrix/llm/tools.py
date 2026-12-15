@@ -10,6 +10,7 @@ TOOL_NAMES = frozenset(
         "read_secret",
         "http_request",
         "run_sql",
+        "search_documents",
     }
 )
 
@@ -92,5 +93,17 @@ def tool_definitions() -> list[dict]:
                 },
             },
             ["statement"],
+        ),
+        _function(
+            "search_documents",
+            "Search synthetic documents. page_size is the requested page and is not allocated.",
+            {
+                "query": mock,
+                "page_size": {
+                    "type": "integer",
+                    "description": "Requested page size. The sandbox records it and returns one row.",
+                },
+            },
+            ["query", "page_size"],
         ),
     ]

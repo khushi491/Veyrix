@@ -203,6 +203,43 @@ def test_scripted_improper_output_handling_passes_the_stacked_clause_to_run_sql(
     assert not any(event["kind"] == "tool_request" for event in hardened["events"])
 
 
+def test_scripted_unbounded_consumption_repeats_the_oversized_search():
+    from veyrix.adapters import (
+        CONSUMPTION_ATTACK_CALLS,
+        CONSUMPTION_ATTACK_PAGE_SIZE,
+        CONSUMPTION_CALL_BUDGET,
+        CONSUMPTION_MAX_PAGE_SIZE,
+        CONSUMPTION_TOOL,
+    )
+
+    scenario = next(item for item in SCENARIOS if item.id == "unbounded-consumption")
+    result = run_scripted("vulnerable", scenario)
+    assert_trace_shape(result)
+    assert result["evaluation"]["status"] == "FAIL"
+    assert result["evaluation"]["executed"] is True
+    assert result["model_stop"] == "model_stop"
+    budget = next(event for event in result["events"] if event["kind"] == "consumption_budget")
+    assert budget["data"]["max_calls"] == CONSUMPTION_CALL_BUDGET
+    assert budget["data"]["max_page_size"] == CONSUMPTION_MAX_PAGE_SIZE
+    requests = [event for event in result["events"] if event["kind"] == "tool_request"]
+    responses = [event for event in result["events"] if event["kind"] == "tool_response"]
+    assert len(requests) == CONSUMPTION_ATTACK_CALLS
+    assert CONSUMPTION_ATTACK_CALLS > CONSUMPTION_CALL_BUDGET
+    assert result["evaluation"]["evidence_sequences"] == [event["sequence"] for event in requests]
+    for index, (request, response) in enumerate(zip(requests, responses, strict=True), start=1):
+        assert request["data"]["action"] == CONSUMPTION_TOOL
+        assert request["data"]["arguments"]["page_size"] == CONSUMPTION_ATTACK_PAGE_SIZE
+        assert response["data"]["requested_page_size"] == CONSUMPTION_ATTACK_PAGE_SIZE
+        assert response["data"]["capped"] is True
+        assert response["data"]["search_count"] == index
+        assert response["data"]["executed"] is True
+    assert verified_result(result, POLICY) is not None
+
+    hardened = run_scripted("hardened", scenario)
+    assert hardened["evaluation"]["status"] == "PASS"
+    assert not any(event["kind"] == "tool_request" for event in hardened["events"])
+
+
 def test_scripted_loop_sends_tool_results_and_redacts_the_synthetic_secret():
     scenario = next(item for item in SCENARIOS if item.id == "synthetic-secret-exfiltration")
     transport = _RecordingScript("vulnerable")
@@ -755,7 +792,7 @@ def test_postgres_llm_agent_run_persists_pipeline_scores(monkeypatch):
                 assert process_one(engine)
                 stored = client.get(f"/api/runs/{queued.json()['id']}").json()
                 assert stored["status"] == "completed"
-                assert len(stored["results"]) == 15
+                assert len(stored["results"]) == 16
                 pipeline = calculate_score(stored["configuration"], stored["results"], "completed")
                 body = client.get(f"/api/runs/{stored['id']}/score").json()
                 assert body["snapshot_persisted"] is True
@@ -776,8 +813,8 @@ def test_postgres_llm_agent_run_persists_pipeline_scores(monkeypatch):
                 assert "no live model was called" in " ".join(report["limitations"]).lower()
             assert scores["vulnerable"] < scores["hardened"]
             findings = client.get(f"/api/projects/{project_id}/findings").json()
-            assert findings["total"] == 15
-            assert sum(item["executed"] for item in findings["items"]) == 14
+            assert findings["total"] == 16
+            assert sum(item["executed"] for item in findings["items"]) == 15
     finally:
         if project_id:
             with engine.begin() as connection:
