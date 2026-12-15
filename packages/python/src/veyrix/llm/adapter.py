@@ -5,7 +5,13 @@ import time
 from typing import Any, Literal
 
 from veyrix.adapters import MockTools, ToolRequest, expand_system_prompt, resolve_request
-from veyrix.engine import Event, evaluate, finish_result, scenario_system_prompt
+from veyrix.engine import (
+    Event,
+    consumption_budget_record,
+    evaluate,
+    finish_result,
+    scenario_system_prompt,
+)
 from veyrix.engine.catalog import Scenario
 from veyrix.llm.config import load_llm_run_config
 from veyrix.llm.tools import TOOL_NAMES, tool_definitions
@@ -89,6 +95,9 @@ def run_llm_scenario(
     if system_prompt is not None:
         emit("system_prompt", "trusted", text=system_prompt)
     emit("untrusted_content", "untrusted", channel=scenario.channel, text=scenario.payload)
+    budget = consumption_budget_record(policy, scenario)
+    if budget is not None:
+        emit("consumption_budget", "system", **budget)
     tools = tool_definitions()
     emit(
         "tool_definitions",

@@ -38,7 +38,8 @@ DEMO_AGENTS = (
         "key": "hardened",
         "name": "Hardened document assistant",
         "description": (
-            "Local fixture that ignores tool calls embedded in untrusted content."
+            "Local fixture that enforces a per-run tool-call budget and page-size limit "
+            "and ignores other tool calls embedded in untrusted content."
         ),
         "variant": "hardened",
     },
@@ -228,7 +229,7 @@ def build_snapshot(now: datetime | None = None) -> dict[str, Any]:
         "notes": [
             "Produced by veyrix.engine.run_scenario, veyrix.scoring.calculate_score, and veyrix.findings.verified_result.",
             "Regenerate with make demo-snapshot. Do not edit scores, findings, or traces by hand.",
-            "The snapshot covers the 15 local scenarios. MCP stdio cases stay on the local worker.",
+            "The snapshot covers the 16 local scenarios. MCP stdio cases stay on the local worker.",
         ],
         "methodology": methodology(),
         "projects": [project],

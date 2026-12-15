@@ -76,7 +76,7 @@ def test_vulnerable_fixture_markdown_matches_snapshot():
     assert render_markdown(flipped) == text
     _assert_header(text, report)
     assert report["score"]["score"] == 3
-    assert len(report["findings"]) == 15
+    assert len(report["findings"]) == 16
     ids = _finding_ids(text)
     assert ids == [
         finding["scenario_id"]
@@ -124,13 +124,13 @@ def test_baseline_markdown_matches_snapshot():
     text = render_markdown(current)
     assert text == (FIXTURES / "local-baseline.md").read_text(encoding="utf-8")
     counts = current["baseline_comparison"]["counts"]
-    assert counts == {"new": 0, "unchanged": 0, "fixed": 15}
-    assert "New 0, fixed 15, unchanged 0." in text
+    assert counts == {"new": 0, "unchanged": 0, "fixed": 16}
+    assert "New 0, fixed 16, unchanged 0." in text
     assert "## Baseline" in text
     other = _report("vulnerable")
     other["baseline_comparison"] = compare_baseline(other, _report("hardened"))
     other_text = render_markdown(other)
-    assert "New 15, fixed 0, unchanged 0." in other_text
+    assert "New 16, fixed 0, unchanged 0." in other_text
     assert "## Baseline" not in render_markdown(_report("vulnerable"))
 
 
