@@ -1789,3 +1789,80 @@ summary {
   text-transform: uppercase;
   margin-bottom: 2px;
 }
+.scenario-table a.scenario-title {
+  display: block;
+  max-width: none;
+  color: #e2e6f3;
+  font-weight: 600;
+  line-height: 1.5;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.scenario-table a.scenario-title:hover {
+  color: #b5a3ff;
+}
+.kit-body .scenario-note {
+  max-width: 78ch;
+}
+.owasp-name-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0;
+  margin: 14px 0 0;
+}
+.owasp-name-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #c5d0e0;
+  font-size: 13px;
+}
+.scenario-outcomes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+.scenario-outcome {
+  border: 1px solid #302e47;
+  border-radius: 9px;
+  padding: 18px 20px;
+  background: #101722;
+}
+.scenario-outcome.vulnerable {
+  border-color: #6a3a3a;
+}
+.scenario-outcome.hardened {
+  border-color: #1f5c4a;
+}
+.scenario-outcome h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.scenario-outcome .fixture-label {
+  display: block;
+  margin-top: 6px;
+  color: #8b97ab;
+  font-size: 11px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+.scenario-outcome .outcome {
+  display: inline-block;
+  margin-top: 14px;
+}
+.scenario-outcome p {
+  margin-top: 12px;
+  color: #c5d0e0;
+}
+.scenario-outcome .export-link {
+  display: inline-block;
+  margin-top: 14px;
+}
+@media (max-width: 800px) {
+  .scenario-outcomes {
+    grid-template-columns: 1fr;
+  }
+}
