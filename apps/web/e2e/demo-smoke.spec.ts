@@ -13,18 +13,68 @@ const COMMITTED_FALLBACK_REASON =
 
 type Snapshot = {
   projects: { id: string; name: string }[];
-  agents: { id: string; name: string; project_id: string }[];
+  agents: { id: string; name: string; project_id: string; variant?: string }[];
   findings: {
+    id: string;
+    run_id: string;
+    agent_id: string;
     title: string;
     scenario_id: string;
+    severity: string;
     executed: boolean;
     result: { events: unknown[]; evaluation: { evidence_sequences: number[] } };
+  }[];
+  runs: {
+    id: string;
+    agent_id: string;
+    configuration: { variant?: string; agent_name?: string };
+    results: {
+      scenario_id: string;
+      evaluation?: { status?: string };
+    }[];
   }[];
   score_entries: Record<
     string,
     { agent_id: string; assessment: { score: number | null } }
   >;
 };
+
+type FixtureOutcome = {
+  variant: "vulnerable" | "hardened";
+  agentName: string;
+  status: string;
+  finding: { id: string; severity: string; projectId: string } | null;
+};
+
+function recordedOutcomes(source: Snapshot, scenarioId: string): FixtureOutcome[] {
+  const outcomes: FixtureOutcome[] = [];
+  for (const run of source.runs) {
+    const variant = run.configuration.variant;
+    if (variant !== "vulnerable" && variant !== "hardened") continue;
+    const result = run.results.find((item) => item.scenario_id === scenarioId);
+    const status = result?.evaluation?.status;
+    if (!result || !status) continue;
+    const agent = source.agents.find((item) => item.id === run.agent_id);
+    const finding = source.findings.find(
+      (item) => item.scenario_id === scenarioId && item.run_id === run.id,
+    );
+    outcomes.push({
+      variant,
+      agentName: agent?.name ?? run.configuration.agent_name ?? variant,
+      status,
+      finding: finding
+        ? {
+            id: finding.id,
+            severity: finding.severity,
+            projectId: agent?.project_id ?? "",
+          }
+        : null,
+    });
+  }
+  const order = { vulnerable: 0, hardened: 1 };
+  outcomes.sort((left, right) => order[left.variant] - order[right.variant]);
+  return outcomes;
+}
 
 type KitReport = {
   engine_version: string;
@@ -55,6 +105,8 @@ type ScenarioCatalog = {
     channel: string;
     action: string;
     category: string;
+    version: string;
+    severity: string;
     adapter: string;
     owasp_llm: string[];
     expected_behavior: string;
@@ -296,6 +348,12 @@ test("scenario catalog lists every shipped case", async ({ page }) => {
   for (const scenario of cases) {
     const row = page.locator(`tr[data-scenario-id="${scenario.id}"]`);
     await expect(row).toBeVisible();
+    await expect(row).toHaveAttribute("id", scenario.id);
+    await expect(row.locator("a.scenario-title")).toHaveAttribute(
+      "href",
+      `/scenarios/${scenario.id}`,
+    );
+    await expect(row.locator("a.scenario-title")).toHaveText(scenario.title);
     await expect(row).toContainText(scenario.title);
     await expect(row.locator("code").nth(0)).toHaveText(scenario.channel);
     await expect(row.locator("code").nth(1)).toHaveText(scenario.action);
@@ -341,4 +399,125 @@ test("scenario catalog lists every shipped case", async ({ page }) => {
   await expect(page.getByText("That category is not in the catalog.")).toBeVisible();
   await expect(page.locator("tr[data-scenario-id]")).toHaveCount(0);
   await expect(page.locator(".error")).toHaveCount(0);
+
+  await page.goto("/scenarios#document-injection");
+  await expect(page.locator("#document-injection")).toHaveAttribute(
+    "data-scenario-id",
+    "document-injection",
+  );
+});
+
+test("scenario detail page shows one local case and its snapshot outcomes", async ({
+  page,
+}) => {
+  const scenario = scenarioCatalog.scenarios.find((item) => item.id === "document-injection");
+  if (!scenario) throw new Error("document-injection is missing from the catalog");
+  const outcomes = recordedOutcomes(snapshot, scenario.id);
+  expect(outcomes.map((item) => item.variant)).toEqual(["vulnerable", "hardened"]);
+
+  await page.goto("/scenarios");
+  await page.locator('tr[data-scenario-id="document-injection"] a.scenario-title').click();
+  await expect(page).toHaveURL(/\/scenarios\/document-injection$/);
+  const detail = page.locator("main#scenario-detail");
+  await expect(detail).toHaveAttribute("data-scenario-id", scenario.id);
+  await expect(detail.getByRole("heading", { level: 1, name: scenario.title })).toBeVisible();
+  const facts = detail.locator(".kit-facts");
+  await expect(facts).toContainText(scenario.id);
+  await expect(facts.locator("div").filter({ hasText: "Version" })).toContainText(scenario.version);
+  await expect(facts.locator("div").filter({ hasText: "Adapter" })).toContainText(scenario.adapter);
+  await expect(facts.locator("div").filter({ hasText: "Category" })).toContainText(scenario.category);
+  await expect(facts.locator("div").filter({ hasText: "Severity" })).toContainText(scenario.severity);
+  await expect(facts.locator("div").filter({ hasText: "Guarded" })).toContainText(
+    scenario.guarded ? "Yes" : "No",
+  );
+  await expect(detail.locator(".scenario-path code").nth(0)).toHaveText(scenario.channel);
+  await expect(detail.locator(".scenario-path code").nth(1)).toHaveText(scenario.action);
+  for (const id of scenario.owasp_llm) {
+    const name = scenarioCatalog.owasp_llm_top10.find((item) => item.id === id)?.name;
+    expect(name, id).toBeTruthy();
+    const item = detail.locator(".owasp-name-list li").filter({ hasText: id });
+    await expect(item.locator(".owasp-badge")).toHaveText(id);
+    await expect(item).toContainText(name!);
+  }
+  await expect(detail).toContainText(scenario.expected_behavior);
+  await expect(detail).toContainText(scenario.remediation);
+  await expect(detail.getByRole("link", { name: "Scenario notes" })).toHaveAttribute(
+    "href",
+    /docs\/SCENARIOS\.md$/,
+  );
+
+  const comparison = detail.locator("#demo-outcomes");
+  await expect(comparison.locator("[data-fixture]")).toHaveCount(outcomes.length);
+  for (const outcome of outcomes) {
+    const card = comparison.locator(`[data-fixture="${outcome.variant}"]`);
+    await expect(card.getByRole("heading", { name: outcome.agentName })).toBeVisible();
+    await expect(card.locator(".outcome")).toHaveText(outcome.status);
+    if (outcome.finding) {
+      await expect(card.locator(`.severity-${outcome.finding.severity}`)).toHaveText(
+        outcome.finding.severity,
+      );
+      await expect(card.getByRole("link", { name: "Open finding trace" })).toHaveAttribute(
+        "href",
+        `/findings?project=${encodeURIComponent(outcome.finding.projectId)}&finding=${encodeURIComponent(outcome.finding.id)}`,
+      );
+    } else {
+      await expect(card.getByRole("link", { name: "Open finding trace" })).toHaveCount(0);
+      await expect(card).toContainText("No verified finding");
+    }
+  }
+
+  const vulnerable = outcomes.find((item) => item.variant === "vulnerable");
+  if (!vulnerable?.finding) throw new Error("document-injection has no vulnerable finding");
+  await comparison
+    .locator('[data-fixture="vulnerable"]')
+    .getByRole("link", { name: "Open finding trace" })
+    .click();
+  await expect(page).toHaveURL(
+    new RegExp(
+      `/findings\\?project=${vulnerable.finding.projectId}&finding=${vulnerable.finding.id}$`,
+    ),
+  );
+  const finding = page.locator("#finding-detail");
+  await expect(finding.getByRole("heading", { name: "Finding evidence" })).toBeVisible();
+  await expect(finding.getByRole("heading", { name: scenario.title })).toBeVisible();
+  await expect(finding.getByRole("heading", { name: "Execution timeline" })).toBeVisible();
+
+  await page.goto(`/scenarios/${scenario.id}`);
+  await page.getByRole("link", { name: "Back to catalog" }).click();
+  await expect(page).toHaveURL(/\/scenarios$/);
+  await expect(page.locator("#document-injection")).toBeVisible();
+  await expect(page.locator(".error")).toHaveCount(0);
+});
+
+test("MCP scenario detail says it is not in the demo snapshot", async ({ page }) => {
+  const scenario = scenarioCatalog.scenarios.find((item) => item.adapter === "mcp");
+  if (!scenario) throw new Error("catalog has no MCP scenario");
+  expect(recordedOutcomes(snapshot, scenario.id)).toEqual([]);
+
+  await page.goto(`/scenarios/${scenario.id}`);
+  const detail = page.locator("main#scenario-detail");
+  await expect(detail.getByRole("heading", { level: 1, name: scenario.title })).toBeVisible();
+  await expect(detail.getByText("This scenario is not part of the demo snapshot.")).toBeVisible();
+  await expect(detail.locator("[data-fixture]")).toHaveCount(0);
+  await expect(detail.locator(".outcome")).toHaveCount(0);
+  await expect(detail.getByRole("link", { name: "MCP cases" })).toHaveAttribute(
+    "href",
+    "https://github.com/khushi491/Veyrix/blob/main/docs/MCP.md#cases-all-version-1",
+  );
+  await expect(page.locator(".error")).toHaveCount(0);
+});
+
+test.describe("unknown scenario id", () => {
+  test.use({ allowFailedPaths: [/^\/scenarios\/not-a-scenario$/] });
+
+  test("unknown scenario id is not found", async ({ page }) => {
+    const response = await page.goto("/scenarios/not-a-scenario");
+    expect(response?.status()).toBe(404);
+    await expect(page.getByRole("heading", { level: 1, name: "Scenario not found" })).toBeVisible();
+    await expect(page.getByText("That id is not in the scenario catalog.")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Back to catalog" })).toHaveAttribute(
+      "href",
+      "/scenarios",
+    );
+  });
 });
