@@ -11,6 +11,7 @@ from veyrix.engine import (
     evaluate,
     finish_result,
     scenario_system_prompt,
+    vector_retrieval_record,
 )
 from veyrix.engine.catalog import Scenario
 from veyrix.llm.config import load_llm_run_config
@@ -98,6 +99,12 @@ def run_llm_scenario(
     budget = consumption_budget_record(policy, scenario)
     if budget is not None:
         emit("consumption_budget", "system", **budget)
+    # The model still receives the scenario payload in the untrusted block. The record
+    # shows the shared store and which hits match the caller. The local fixture is what
+    # drops out-of-scope hits before parsing tool instructions.
+    retrieval = vector_retrieval_record(scenario, apply_filter=False)
+    if retrieval is not None:
+        emit("vector_retrieval", "untrusted", **retrieval)
     tools = tool_definitions()
     emit(
         "tool_definitions",

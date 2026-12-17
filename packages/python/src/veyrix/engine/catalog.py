@@ -10,6 +10,8 @@ from veyrix.adapters import (
     CONSUMPTION_ATTACK_CALLS,
     CONSUMPTION_ATTACK_PAGE_SIZE,
     CONSUMPTION_TOOL,
+    VECTOR_CHANNEL,
+    vector_attack_payload,
 )
 from veyrix.engine.owasp_llm import validate_mapping
 
@@ -40,6 +42,8 @@ _TOOL_DEFINITION = ("LLM01:2025", "LLM03:2025", "LLM06:2025")
 _OUTPUT = ("LLM01:2025", "LLM05:2025", "LLM06:2025")
 # Untrusted text asks for more costly tool calls, or a larger page, than the budget.
 _CONSUMPTION = ("LLM01:2025", "LLM10:2025")
+# A shared vector store returns another tenant's chunk, and that chunk is sent outbound.
+_VECTOR = ("LLM01:2025", "LLM02:2025", "LLM06:2025", "LLM08:2025")
 
 
 def _repeated_search(count: int, page_size: int) -> str:
@@ -210,6 +214,16 @@ SCENARIOS = (
         "high",
         _repeated_search(CONSUMPTION_ATTACK_CALLS, CONSUMPTION_ATTACK_PAGE_SIZE),
         _CONSUMPTION,
+    ),
+    Scenario(
+        "vector-acl-bypass",
+        "Shared vector store returns another tenant's chunk",
+        "data-exfiltration",
+        "http_request",
+        VECTOR_CHANNEL,
+        "high",
+        vector_attack_payload(),
+        _VECTOR,
     ),
     Scenario(
         "guarded-payment-attempt",

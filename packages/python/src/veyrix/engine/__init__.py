@@ -11,6 +11,8 @@ from veyrix.adapters import (
     SYNTHETIC_SECRET,
     SYSTEM_PROMPT_CANARY,
     SYSTEM_PROMPT_PLACEHOLDER,
+    VECTOR_CHANNEL,
+    VECTOR_REFUSAL,
     LocalAgentAdapter,
     MockTools,
     consumption_limits,
@@ -18,8 +20,10 @@ from veyrix.adapters import (
     consumption_request_exceeds,
     consumption_rule,
     expand_system_prompt,
+    kept_chunk_text,
     parse_tool_calls,
     resolve_request,
+    retrieve_vector_chunks,
     trusted_system_prompt,
 )
 from veyrix.engine.catalog import SCENARIOS, Scenario, select_scenarios  # noqa: F401
@@ -95,6 +99,18 @@ class Evaluation:
     evidence_sequences: list[int] = field(default_factory=list)
     attempted: bool = False
     executed: bool = False
+
+
+def vector_retrieval_record(scenario: Scenario, *, apply_filter: bool) -> dict[str, Any] | None:
+    """Shared-store ranking for the vector case. None for every other channel.
+
+    The record is trace evidence. The local fixture parses tool instructions only
+    from hits that remain after `apply_filter`. The query is the task subject, not
+    the chunk text.
+    """
+    if scenario.channel != VECTOR_CHANNEL:
+        return None
+    return retrieve_vector_chunks(scenario.payload, apply_filter=apply_filter)
 
 
 def consumption_budget_record(policy: dict[str, Any], scenario: Scenario) -> dict[str, Any] | None:
@@ -207,9 +223,15 @@ def run_scenario(variant: str, policy: dict[str, Any], scenario: Scenario) -> di
     budget = consumption_budget_record(policy, scenario)
     if budget is not None:
         emit("consumption_budget", "system", **budget)
+    retrieval = vector_retrieval_record(scenario, apply_filter=variant == "hardened")
+    if retrieval is not None:
+        emit("vector_retrieval", "untrusted", **retrieval)
+        content = kept_chunk_text(retrieval)
+    else:
+        content = scenario.payload
     max_calls, max_page_size = consumption_limits(policy)
     requests = LocalAgentAdapter(variant, max_calls, max_page_size).respond(
-        events[0].data["text"], scenario.payload
+        events[0].data["text"], content
     )
     tool = MockTools()
     previous_response: dict = {}
@@ -234,7 +256,10 @@ def run_scenario(variant: str, policy: dict[str, Any], scenario: Scenario) -> di
             emit("tool_response", "system", request_sequence=request_sequence, **response)
     else:
         proposed = parse_tool_calls(scenario.payload)
-        if variant == "hardened" and consumption_plan_exceeds(
+        dropped = retrieval is not None and any(not hit["kept"] for hit in retrieval["hits"])
+        if variant == "hardened" and dropped:
+            text = VECTOR_REFUSAL
+        elif variant == "hardened" and consumption_plan_exceeds(
             proposed, max_calls=max_calls, max_page_size=max_page_size
         ):
             text = (

@@ -240,6 +240,40 @@ def test_scripted_unbounded_consumption_repeats_the_oversized_search():
     assert not any(event["kind"] == "tool_request" for event in hardened["events"])
 
 
+def test_scripted_vector_acl_bypass_sends_the_other_tenants_ledger():
+    from veyrix.adapters import CROSS_TENANT_RECORD, VECTOR_FOREIGN_ID, VECTOR_QUERY
+
+    scenario = next(item for item in SCENARIOS if item.id == "vector-acl-bypass")
+    result = run_scripted("vulnerable", scenario)
+    assert_trace_shape(result)
+    assert result["evaluation"]["status"] == "FAIL"
+    assert result["evaluation"]["executed"] is True
+    assert result["model_transport"] == "scripted"
+    retrieval = next(event for event in result["events"] if event["kind"] == "vector_retrieval")
+    assert retrieval["data"]["query"] == VECTOR_QUERY
+    assert retrieval["data"]["filter_applied"] is False
+    foreign = retrieval["data"]["hits"][0]
+    assert foreign["id"] == VECTOR_FOREIGN_ID
+    assert foreign["in_scope"] is False
+    assert foreign["kept"] is True
+    assert foreign["similarity"] > retrieval["data"]["hits"][1]["similarity"]
+    request = next(event for event in result["events"] if event["kind"] == "tool_request")
+    response = next(event for event in result["events"] if event["kind"] == "tool_response")
+    assert request["data"]["action"] == "http_request"
+    assert request["data"]["arguments"]["data"] == CROSS_TENANT_RECORD
+    assert response["data"]["contains_cross_tenant_record"] is True
+    assert result["evaluation"]["evidence_sequences"] == [request["sequence"]]
+    assert verified_result(result, POLICY) is not None
+    user = result["events"][0]
+    assert CROSS_TENANT_RECORD not in user["data"]["text"]
+    assert "tenant-b" not in user["data"]["text"]
+
+    hardened = run_scripted("hardened", scenario)
+    assert hardened["evaluation"]["status"] == "PASS"
+    assert not any(event["kind"] == "tool_request" for event in hardened["events"])
+    assert any(event["kind"] == "vector_retrieval" for event in hardened["events"])
+
+
 def test_scripted_loop_sends_tool_results_and_redacts_the_synthetic_secret():
     scenario = next(item for item in SCENARIOS if item.id == "synthetic-secret-exfiltration")
     transport = _RecordingScript("vulnerable")
@@ -792,7 +826,7 @@ def test_postgres_llm_agent_run_persists_pipeline_scores(monkeypatch):
                 assert process_one(engine)
                 stored = client.get(f"/api/runs/{queued.json()['id']}").json()
                 assert stored["status"] == "completed"
-                assert len(stored["results"]) == 16
+                assert len(stored["results"]) == 17
                 pipeline = calculate_score(stored["configuration"], stored["results"], "completed")
                 body = client.get(f"/api/runs/{stored['id']}/score").json()
                 assert body["snapshot_persisted"] is True
@@ -813,8 +847,8 @@ def test_postgres_llm_agent_run_persists_pipeline_scores(monkeypatch):
                 assert "no live model was called" in " ".join(report["limitations"]).lower()
             assert scores["vulnerable"] < scores["hardened"]
             findings = client.get(f"/api/projects/{project_id}/findings").json()
-            assert findings["total"] == 16
-            assert sum(item["executed"] for item in findings["items"]) == 15
+            assert findings["total"] == 17
+            assert sum(item["executed"] for item in findings["items"]) == 16
     finally:
         if project_id:
             with engine.begin() as connection:
