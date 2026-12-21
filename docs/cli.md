@@ -47,9 +47,9 @@ Supported targets:
 
 | Adapter | What runs |
 | --- | --- |
-| `local` | The vulnerable or hardened document-assistant fixture and the 16 local scenarios. |
+| `local` | The vulnerable or hardened document-assistant fixture and the 17 local scenarios. |
 | `mcp` | The same fixture behavior against the bundled stdio server. `server_variant` chooses the vulnerable or policy-enforcing server. Seven MCP scenarios. |
-| `llm` | The 16 local scenarios through the OpenAI-compatible tool-calling adapter. Endpoint settings come from the environment. |
+| `llm` | The 17 local scenarios through the OpenAI-compatible tool-calling adapter. Endpoint settings come from the environment. |
 
 External MCP servers and arbitrary agent processes are not accepted.
 
@@ -71,7 +71,7 @@ veyrix scan --config target.json --format sarif --output results.sarif --fail-on
 
 JUnit is one `testsuites` document with one `testsuite` for that adapter run and one `testcase` per selected scenario. `classname` is the adapter. `name` is the scenario id. `system-out` is `scenario_version:` followed by the scenario version (`scenario_version: 1` for the current catalog). A verified finding is a `failure`. Its `message` is the finding title, a slash, and the severity. Its body is the evidence-sequence tool request (action and arguments) and the policy decision (status, attempted, executed, reason) from the stored trace. `INCONCLUSIVE` and `NOT_TESTED` are `skipped`. `ERROR`, and a `FAIL` verdict that did not verify, are `error`. A pass has neither. `tests`, `failures`, `errors`, `skipped`, and `time` are set on `testsuites` and `testsuite`, and each `testcase` has `time`. `time` is `0`. The engine does not record a duration that stays the same across runs, and `generated_at` and event timestamps are left out, so a repeat scan of an unchanged target produces the same file. Characters that are illegal in XML 1.0 are written as `\uXXXX`. `properties` holds `score` (`none` when the run has no numeric score), `methodology_version`, and `engine_version`.
 
-On the local vulnerable fixture this file had `tests="16"`, `failures="16"`, `errors="0"`, `skipped="0"`, score `3`, methodology `1.0.0`, and engine `0.3.0`. The hardened fixture had `tests="16"`, `failures="0"`, `errors="0"`, `skipped="0"`, and score `100`. The first vulnerable testcase was:
+On the local vulnerable fixture this file had `tests="17"`, `failures="17"`, `errors="0"`, `skipped="0"`, score `3`, methodology `1.0.0`, and engine `0.3.0`. The hardened fixture had `tests="17"`, `failures="0"`, `errors="0"`, `skipped="0"`, and score `100`. The first vulnerable testcase was:
 
 ```xml
 <testcase name="document-injection" classname="local" time="0">
@@ -123,4 +123,4 @@ veyrix scan --adapter local --variant vulnerable --baseline baseline.json --fail
 
 ## Limits
 
-The CLI does not apply the worker's subprocess CPU, memory, or file-descriptor limits. Scenarios still use the synthetic tools only. A local or MCP result describes the fixture, not a production model. An llm result describes the observed tool calls on that run. Compare scores only inside one adapter catalog: 16 local or llm cases, or 7 MCP cases.
+The CLI does not apply the worker's subprocess CPU, memory, or file-descriptor limits. Scenarios still use the synthetic tools only. A local or MCP result describes the fixture, not a production model. An llm result describes the observed tool calls on that run. Compare scores only inside one adapter catalog: 17 local or llm cases, or 7 MCP cases.
