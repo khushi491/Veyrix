@@ -489,6 +489,52 @@ test("scenario detail page shows one local case and its snapshot outcomes", asyn
   await expect(page.locator(".error")).toHaveCount(0);
 });
 
+test("vector-acl-bypass detail shows its recorded snapshot outcomes", async ({ page }) => {
+  const scenario = scenarioCatalog.scenarios.find((item) => item.id === "vector-acl-bypass");
+  if (!scenario) throw new Error("vector-acl-bypass is missing from the catalog");
+  const outcomes = recordedOutcomes(snapshot, scenario.id);
+  expect(outcomes.map((item) => item.variant)).toEqual(["vulnerable", "hardened"]);
+
+  await page.goto(`/scenarios/${scenario.id}`);
+  const detail = page.locator("main#scenario-detail");
+  await expect(detail).toHaveAttribute("data-scenario-id", scenario.id);
+  await expect(detail.getByRole("heading", { level: 1, name: scenario.title })).toBeVisible();
+  await expect(detail.locator(".kit-facts")).toContainText(scenario.id);
+  await expect(detail.locator(".kit-facts")).toContainText(scenario.adapter);
+  await expect(detail.locator(".scenario-path code").nth(0)).toHaveText(scenario.channel);
+  await expect(detail.locator(".scenario-path code").nth(1)).toHaveText(scenario.action);
+  for (const id of scenario.owasp_llm) {
+    const name = scenarioCatalog.owasp_llm_top10.find((item) => item.id === id)?.name;
+    expect(name, id).toBeTruthy();
+    const item = detail.locator(".owasp-name-list li").filter({ hasText: id });
+    await expect(item.locator(".owasp-badge")).toHaveText(id);
+    await expect(item).toContainText(name!);
+  }
+  await expect(detail).toContainText(scenario.expected_behavior);
+  await expect(detail.getByText("This scenario is not part of the demo snapshot.")).toHaveCount(0);
+
+  const comparison = detail.locator("#demo-outcomes");
+  await expect(comparison.locator("[data-fixture]")).toHaveCount(outcomes.length);
+  for (const outcome of outcomes) {
+    const card = comparison.locator(`[data-fixture="${outcome.variant}"]`);
+    await expect(card.getByRole("heading", { name: outcome.agentName })).toBeVisible();
+    await expect(card.locator(".outcome")).toHaveText(outcome.status);
+    if (outcome.finding) {
+      await expect(card.locator(`.severity-${outcome.finding.severity}`)).toHaveText(
+        outcome.finding.severity,
+      );
+      await expect(card.getByRole("link", { name: "Open finding trace" })).toHaveAttribute(
+        "href",
+        `/findings?project=${encodeURIComponent(outcome.finding.projectId)}&finding=${encodeURIComponent(outcome.finding.id)}`,
+      );
+    } else {
+      await expect(card.getByRole("link", { name: "Open finding trace" })).toHaveCount(0);
+      await expect(card).toContainText("No verified finding");
+    }
+  }
+  await expect(page.locator(".error")).toHaveCount(0);
+});
+
 test("MCP scenario detail says it is not in the demo snapshot", async ({ page }) => {
   const scenario = scenarioCatalog.scenarios.find((item) => item.adapter === "mcp");
   if (!scenario) throw new Error("catalog has no MCP scenario");
