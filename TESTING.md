@@ -109,9 +109,13 @@ The tests open the read-only overview (project, security scores, disabled run
 controls), the findings explorer including one ordered evidence trace, the
 `/kit` readout (scores, verified findings, the featured trace, hardened verdicts),
 and `/scenarios` (every id in `apps/web/demo/scenarios.json`, plus a category
-filter). They also follow the sidebar and the overview kit link between those pages. A test
+filter). They follow a catalog title to `/scenarios/[id]`, check a local case
+against the vulnerable and hardened rows in `apps/web/demo/snapshot.json`, check
+that `vector-acl-bypass` shows those recorded outcomes, check that an MCP case
+says it is not part of that snapshot, and expect a 404 for an unknown id. They also follow the sidebar and the overview kit link between those pages. A test
 fails if Chromium logs a console error, a same-origin response returns an error
-status, or the page requests another origin. These are smoke tests, not visual
+status, or the page requests another origin. The unknown-id test is the
+exception: that 404 is the expected response. These are smoke tests, not visual
 regression tests.
 
 The `web-e2e` job in [`.github/workflows/checks.yml`](.github/workflows/checks.yml)

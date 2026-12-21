@@ -7,6 +7,12 @@ type Watch = {
   externalRequests: string[];
 };
 
+type GuardOptions = {
+  // Pathnames whose HTTP error responses are the behavior under test.
+  // An unknown scenario id is a 404. Other tests leave this empty.
+  allowFailedPaths: RegExp[];
+};
+
 function isDemoOrigin(url: string) {
   try {
     const parsed = new URL(url);
@@ -19,16 +25,27 @@ function isDemoOrigin(url: string) {
   }
 }
 
-export const test = base.extend<{ watch: Watch }>({
+export const test = base.extend<GuardOptions & { watch: Watch }>({
+  allowFailedPaths: [[], { option: true }],
   watch: [
-    async ({ page }, use) => {
+    async ({ page, allowFailedPaths }, use) => {
       const watch: Watch = {
         consoleErrors: [],
         failedRequests: [],
         externalRequests: [],
       };
+      const failedPathAllowed = (pathname: string) =>
+        allowFailedPaths.some((pattern) => pattern.test(pathname));
       page.on("console", (message) => {
-        if (message.type() === "error") watch.consoleErrors.push(message.text());
+        if (message.type() !== "error") return;
+        const text = message.text();
+        if (
+          allowFailedPaths.length > 0 &&
+          /Failed to load resource: the server responded with a status of 404/.test(text)
+        ) {
+          return;
+        }
+        watch.consoleErrors.push(text);
       });
       page.on("pageerror", (error) => {
         watch.consoleErrors.push(error.message);
@@ -36,6 +53,7 @@ export const test = base.extend<{ watch: Watch }>({
       page.on("response", (response) => {
         if (!isDemoOrigin(response.url()) || response.status() < 400) return;
         const path = new URL(response.url()).pathname;
+        if (failedPathAllowed(path)) return;
         watch.failedRequests.push(`${response.status()} ${path}`);
       });
       page.on("requestfailed", (request) => {

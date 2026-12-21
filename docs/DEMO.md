@@ -32,7 +32,18 @@ that file by hand. `tests/test_demo_snapshot.py` checks the file against a fresh
 scenarios and the 7 MCP scenarios. The page imports `apps/web/demo/scenarios.json`
 and does not call FastAPI, Postgres, or the worker. It works in the read-only
 demo. Category names link to [SCENARIOS.md](SCENARIOS.md); `mcp-security` links
-to the MCP section of that file.
+to the MCP section of that file. Each title links to `/scenarios/<id>`, generated
+from that same JSON. The page shows the case id, version, adapter, category,
+severity, guarded flag, channel and target action, the OWASP LLM Top 10 (2025)
+categories that case exercises, expected behavior, and remediation. Local cases
+link to [SCENARIOS.md](SCENARIOS.md). MCP cases link to the cases section of
+[MCP.md](MCP.md).
+
+In the read-only demo, a case the snapshot recorded shows the vulnerable and
+hardened outcomes side by side: the recorded pass or fail, the finding severity
+when a finding was stored, and a link to that finding. A case the snapshot does
+not include, including every MCP case, says it is not part of the demo snapshot.
+The page does not invent a result.
 
 Regenerate the JSON after a catalog change. Use the project virtualenv so the
 command imports the local package:

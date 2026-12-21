@@ -44,6 +44,23 @@ export function categoryDocsHref(category: string): string {
   return SCENARIOS_DOC;
 }
 
+export function scenarioDocsHref(scenario: {
+  adapter: string;
+  category: string;
+}): string {
+  if (scenario.adapter === "mcp" || scenario.category === "mcp-security") {
+    return `${MCP_DOC}#cases-all-version-1`;
+  }
+  return SCENARIOS_DOC;
+}
+
+export function findScenario(
+  catalog: ScenarioCatalogFile,
+  id: string,
+): ScenarioRecord | undefined {
+  return catalog.scenarios.find((scenario) => scenario.id === id);
+}
+
 export function ScenarioCatalog({
   catalog,
   category,
@@ -120,8 +137,9 @@ export function ScenarioCatalog({
         <p className="kit-prose">
           The target action is the catalog field the policy is checked against.
           A chain can read first and still fail on that action. Category names
-          are suite names and link to the scenario notes. Each OWASP badge is
-          a 2025 category that case exercises.
+          are suite names and link to the scenario notes. Each title opens a
+          page for that case. Each OWASP badge is a 2025 category that case
+          exercises.
         </p>
         <section className="owasp-legend" id="owasp-legend" aria-labelledby="owasp-legend-heading">
           <h2 id="owasp-legend-heading">OWASP LLM Top 10 (2025)</h2>
@@ -239,7 +257,12 @@ export function ScenarioCatalog({
                       data-scenario-id={scenario.id}
                     >
                       <td>
-                        <span className="scenario-title">{scenario.title}</span>
+                        <a
+                          className="scenario-title"
+                          href={`/scenarios/${scenario.id}`}
+                        >
+                          {scenario.title}
+                        </a>
                         <small>
                           {scenario.id} · version {scenario.version} ·{" "}
                           {scenario.adapter}
