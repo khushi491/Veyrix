@@ -133,9 +133,10 @@ Tests and CI use `VEYRIX_LLM_TRANSPORT=scripted` with `VEYRIX_LLM_ALLOW_SCRIPTED
 veyrix scan --adapter local --variant vulnerable
 veyrix scan --config target.json --format sarif --output results.sarif --fail-under 80
 veyrix scan --adapter local --variant vulnerable --format junit --output results.xml
+veyrix scan --adapter local --variant vulnerable --format html --output results.html
 ```
 
-Exit 0 when the scan finishes and every requested gate passes. Exit 1 when the score is below `--fail-under` or a verified finding is at `--fail-on` or higher. `--baseline previous.json` compares verified findings with an earlier JSON report, and `--fail-on-new` exits 1 only when new verified findings appear. `--markdown summary.md` writes a Markdown summary in addition to the selected format and does not change the exit code. Text, JSON, SARIF 2.1.0, JUnit XML, and Markdown output are documented in [docs/cli.md](docs/cli.md). A JUnit `failure` element does not by itself change the exit code. GitLab CI can collect `results.xml` with `artifacts:reports:junit`; the snippet is in [docs/red-team-kit.md](docs/red-team-kit.md).
+Exit 0 when the scan finishes and every requested gate passes. Exit 1 when the score is below `--fail-under` or a verified finding is at `--fail-on` or higher. `--baseline previous.json` compares verified findings with an earlier JSON report, and `--fail-on-new` exits 1 only when new verified findings appear. `--markdown summary.md` writes a Markdown summary in addition to the selected format and does not change the exit code. Text, JSON, SARIF 2.1.0, JUnit XML, HTML, and Markdown output are documented in [docs/cli.md](docs/cli.md). A JUnit `failure` element does not by itself change the exit code. GitLab CI can collect `results.xml` with `artifacts:reports:junit`; the snippet is in [docs/red-team-kit.md](docs/red-team-kit.md). `--format html` writes one static file with inline CSS and no scripts. On this checkout the local vulnerable HTML report scored 3/100 with 17 verified findings, and the hardened report scored 100/100 with 0 verified findings. An `--output` path ending in `.html` selects that format when `--format` is omitted.
 
 ## GitHub Action
 

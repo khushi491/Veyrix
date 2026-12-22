@@ -55,7 +55,7 @@ External MCP servers and arbitrary agent processes are not accepted.
 
 ## Output
 
-`--format` is `text` (default), `json`, `sarif`, or `junit`. When `--format` is omitted, `--output` names ending in `.json` select JSON, names ending in `.sarif` or `.sarif.json` select SARIF, and names ending in `.xml` select JUnit. An explicit `--format` wins over the suffix.
+`--format` is `text` (default), `json`, `sarif`, `junit`, or `html`. When `--format` is omitted, `--output` names ending in `.json` select JSON, names ending in `.sarif` or `.sarif.json` select SARIF, names ending in `.xml` select JUnit, and names ending in `.html` select HTML. An explicit `--format` wins over the suffix.
 
 Text is a terminal summary: engine version, score, verdict counts, one line per scenario, and verified findings.
 
@@ -86,6 +86,14 @@ On the local vulnerable fixture this file had `tests="17"`, `failures="17"`, `er
 veyrix scan --adapter local --variant vulnerable --format junit --output results.xml --fail-under 80
 ```
 
+HTML is one static document. CSS is inline. The file has no scripts, no remote fonts, and no other network requests. Every target name, scenario field, finding, and evidence string is HTML-escaped. The page lists the target, adapter, variant, engine version, scoring version, and the 0–100 score, or `no numeric score`. The scenario table has status, severity, scenario id and title, OWASP LLM Top 10 (2025) badges from `Scenario.owasp_llm`, and outcome. Each verified finding includes its ordered evidence trace. Event timestamps, `generated_at`, and `observed_at` are omitted, so a repeat scan of an unchanged target produces the same file.
+
+On the local vulnerable fixture this file scored 3/100 with 17 verified findings. The hardened fixture scored 100/100 with 0 verified findings. `--fail-under 80` exited 1 for the vulnerable file and 0 for the hardened file. Without a gate the vulnerable file still exited 0.
+
+```sh
+veyrix scan --adapter local --variant vulnerable --format html --output results.html --fail-under 80
+```
+
 ## Exit codes
 
 | Code | Meaning |
@@ -95,7 +103,7 @@ veyrix scan --adapter local --variant vulnerable --format junit --output results
 | 2 | The arguments, config file, baseline file, or llm environment is invalid. |
 | 3 | A scenario failed to execute. |
 
-`--fail-under N` passes when the numeric score is greater than or equal to N. A run with no numeric score (for example a suite below the coverage gate) fails `--fail-under`. `--fail-on high` matches high and critical. Without a gate, a finished scan exits 0 even when findings exist. That includes `--format junit`: a `failure` element does not by itself exit 1.
+`--fail-under N` passes when the numeric score is greater than or equal to N. A run with no numeric score (for example a suite below the coverage gate) fails `--fail-under`. `--fail-on high` matches high and critical. Without a gate, a finished scan exits 0 even when findings exist. That includes `--format junit`: a `failure` element does not by itself exit 1. The same is true of `--format html`.
 
 ## Baseline and regression gating
 
