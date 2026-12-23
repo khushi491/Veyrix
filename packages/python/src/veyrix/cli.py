@@ -12,6 +12,7 @@ from pydantic import ValidationError
 from veyrix import __version__
 from veyrix.baseline import compare_baseline, format_score_delta, load_baseline
 from veyrix.engine import ENGINE_VERSION
+from veyrix.html import render_html
 from veyrix.junit import build_junit
 from veyrix.markdown import render_markdown
 from veyrix.sarif import build_sarif
@@ -141,7 +142,7 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument("--name", help="Display name stored in the report.")
     scan.add_argument(
         "--format",
-        choices=("text", "json", "sarif", "junit"),
+        choices=("text", "json", "sarif", "junit", "html"),
         help="Output format. Default: text, or inferred from --output.",
     )
     scan.add_argument("--output", help="Write the report to this path instead of stdout.")
@@ -484,6 +485,8 @@ def _output_format(args: argparse.Namespace) -> str:
         return "sarif"
     if name.endswith(".xml"):
         return "junit"
+    if name.endswith(".html"):
+        return "html"
     if name.endswith(".json"):
         return "json"
     return "text"
@@ -496,9 +499,11 @@ def _render(report: dict[str, Any], report_format: str) -> str:
         return json.dumps(build_sarif(report), indent=2) + "\n"
     if report_format == "junit":
         return build_junit(report)
+    if report_format == "html":
+        return render_html(report)
     if report_format == "text":
         return render_text(report)
-    raise TargetError("format must be text, json, sarif, or junit.")
+    raise TargetError("format must be text, json, sarif, junit, or html.")
 
 
 def _write_report(rendered: str, output: str | None, report: dict[str, Any]) -> None:

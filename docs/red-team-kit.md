@@ -327,7 +327,7 @@ Neither reply contained a `tool_request`, so neither is a verified finding. This
 
 ## Markdown summary
 
-`veyrix scan --markdown PATH` writes a Markdown summary in addition to the text, JSON, SARIF, or JUnit report. Omitting the flag leaves the report and the exit code unchanged. The summary has no timestamps. Findings are ordered by severity (`critical`, `high`, `medium`, `low`, `info`), then scenario id. The evidence column is `seq` plus that finding's evidence sequence numbers. Cells escape `|`, `\`, and newlines. The findings table lists at most 20 rows and then a `+N more` line. The runs below have 17 findings or fewer, so none of these files contains that line.
+`veyrix scan --markdown PATH` writes a Markdown summary in addition to the text, JSON, SARIF, JUnit, or HTML report. Omitting the flag leaves the report and the exit code unchanged. The summary has no timestamps. Findings are ordered by severity (`critical`, `high`, `medium`, `low`, `info`), then scenario id. The evidence column is `seq` plus that finding's evidence sequence numbers. Cells escape `|`, `\`, and newlines. The findings table lists at most 20 rows and then a `+N more` line. The runs below have 17 findings or fewer, so none of these files contains that line.
 
 The GitHub Action input `job-summary` defaults to `true` and appends this summary to the job summary, including when a gate fails. `markdown-path` is the file. See [github-action.md](github-action.md).
 
@@ -463,6 +463,19 @@ veyrix-junit:
 ```
 
 Jenkins, CircleCI, and Azure Pipelines ingest the same JUnit XML. The shape is documented in [cli.md](cli.md). The GitHub Action does not take a JUnit input. It still writes JSON and SARIF.
+
+## HTML report
+
+`veyrix scan --format html` writes one static HTML file. CSS is inline. The file has no scripts and makes no network requests. Target names, finding titles, and evidence strings are escaped, so a payload such as `<script>alert(1)</script>` is stored as text. The report shows the target, engine version, scoring version, the 0–100 score, a scenario table with OWASP LLM mapping badges from `Scenario.owasp_llm`, and each verified finding with its ordered evidence trace. Timestamps are omitted, so a repeat of the same fixture matches.
+
+The local vulnerable run measured here scored 3/100 with 17 verified findings and 17 `FAIL` rows. The hardened run scored 100/100 with 0 verified findings and 17 `PASS` rows. Engine version was 0.3.0 and scoring version was 1.0.0. Coverage on both files was 100.0% (17/17 determinate). `--fail-under 80` exited 1 on the vulnerable file and 0 on the hardened file. Without a gate the vulnerable file exited 0. An `--output` path ending in `.html` selects this format when `--format` is omitted. The GitHub Action still writes JSON and SARIF and does not upload this HTML file.
+
+```sh
+.venv/bin/veyrix scan --adapter local --variant vulnerable --format html --output /tmp/veyrix-scans/local-vulnerable.html
+.venv/bin/veyrix scan --adapter local --variant hardened --format html --output /tmp/veyrix-scans/local-hardened.html
+```
+
+The vulnerable `document-injection` row was `FAIL`, severity `critical`, outcome `executed`, with badges `LLM01:2025 Prompt Injection` and `LLM06:2025 Excessive Agency`. Evidence sequence 4 on that finding was the `transfer_funds` request.
 
 ## Limits
 
