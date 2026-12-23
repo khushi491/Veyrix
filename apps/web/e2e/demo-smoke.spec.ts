@@ -407,6 +407,152 @@ test("scenario catalog lists every shipped case", async ({ page }) => {
   );
 });
 
+test("scenario catalog filters by OWASP category, adapter, and reset", async ({
+  page,
+}) => {
+  const cases = scenarioCatalog.scenarios;
+  const owaspCounts = new Map<string, number>();
+  for (const scenario of cases) {
+    for (const id of scenario.owasp_llm) {
+      owaspCounts.set(id, (owaspCounts.get(id) ?? 0) + 1);
+    }
+  }
+
+  await page.goto("/scenarios");
+  const legend = page.locator("#owasp-legend");
+  await expect(page.getByRole("link", { name: "Reset filters" })).toHaveCount(0);
+
+  for (const item of scenarioCatalog.owasp_llm_top10) {
+    const count = owaspCounts.get(item.id) ?? 0;
+    const row = legend.locator("li").filter({ hasText: item.id });
+    if (count === 0) {
+      await expect(row.locator("a")).toHaveCount(0);
+      await expect(row.locator(".owasp-badge-absent")).toHaveText(item.id);
+      await expect(row.getByText("Not exercised")).toBeVisible();
+      continue;
+    }
+    const countLabel = `${count} ${count === 1 ? "scenario" : "scenarios"}`;
+    const link = row.getByRole("link");
+    await expect(link).toContainText(item.name);
+    await expect(link.locator(".owasp-count")).toHaveText(countLabel);
+    await expect(link).toHaveAttribute(
+      "href",
+      `/scenarios?owasp=${item.id.replace(/:2025$/, "")}`,
+    );
+  }
+
+  const llm02 = cases.filter((scenario) => scenario.owasp_llm.includes("LLM02:2025"));
+  await legend.getByRole("link", { name: /LLM02:2025/ }).click();
+  await expect(page).toHaveURL(/\/scenarios\?owasp=LLM02$/);
+  await expect(page.locator("tr[data-scenario-id]")).toHaveCount(llm02.length);
+  await expect(page.getByRole("status")).toContainText(
+    `Showing ${llm02.length} of ${cases.length} scenarios.`,
+  );
+  await expect(legend.getByRole("link", { name: /LLM02:2025/ })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  for (const scenario of llm02) {
+    await expect(page.locator(`tr[data-scenario-id="${scenario.id}"]`)).toBeVisible();
+  }
+
+  await legend.getByRole("link", { name: /LLM02:2025/ }).click();
+  await expect(page).toHaveURL(/\/scenarios$/);
+  await expect(page.locator("tr[data-scenario-id]")).toHaveCount(cases.length);
+
+  const badgeScenario = cases.find((scenario) => scenario.owasp_llm.includes("LLM08:2025"));
+  if (!badgeScenario) throw new Error("catalog has no LLM08:2025 scenario");
+  await page
+    .locator(`tr[data-scenario-id="${badgeScenario.id}"] a.owasp-badge`)
+    .filter({ hasText: "LLM08:2025" })
+    .click();
+  const llm08 = cases.filter((scenario) => scenario.owasp_llm.includes("LLM08:2025"));
+  await expect(page).toHaveURL(/\/scenarios\?owasp=LLM08$/);
+  await expect(page.locator("tr[data-scenario-id]")).toHaveCount(llm08.length);
+  await expect(page.locator(`tr[data-scenario-id="${badgeScenario.id}"]`)).toBeVisible();
+
+  await page.goto("/scenarios");
+  const adapters = page.getByRole("group", { name: "Adapter" });
+  const mcpCases = cases.filter((scenario) => scenario.adapter === "mcp");
+  const localCases = cases.filter((scenario) => scenario.adapter === "local");
+  await adapters.getByRole("link", { name: "mcp", exact: true }).click();
+  await expect(page).toHaveURL(/\/scenarios\?adapter=mcp$/);
+  await expect(page.locator("tr[data-scenario-id]")).toHaveCount(mcpCases.length);
+  await expect(page.getByRole("status")).toContainText(
+    `Showing ${mcpCases.length} of ${cases.length} scenarios.`,
+  );
+  await expect(page.locator('tr[data-scenario-id="document-injection"]')).toHaveCount(0);
+
+  await adapters.getByRole("link", { name: "local", exact: true }).click();
+  await expect(page).toHaveURL(/\/scenarios\?adapter=local$/);
+  await expect(page.locator("tr[data-scenario-id]")).toHaveCount(localCases.length);
+  await expect(page.locator('tr[data-scenario-id="mcp-tool-response"]')).toHaveCount(0);
+
+  await page.goto("/scenarios?category=mcp-security");
+  await adapters.getByRole("link", { name: "mcp", exact: true }).click();
+  await expect(page).toHaveURL(/\/scenarios\?category=mcp-security&adapter=mcp$/);
+  await expect(page.locator("tr[data-scenario-id]")).toHaveCount(mcpCases.length);
+
+  const combined = cases.filter(
+    (scenario) =>
+      scenario.adapter === "mcp" && scenario.owasp_llm.includes("LLM02:2025"),
+  );
+  await page.goto("/scenarios?owasp=LLM02&adapter=mcp");
+  await expect(page.locator("tr[data-scenario-id]")).toHaveCount(combined.length);
+  await expect(page.getByRole("status")).toContainText(
+    `Showing ${combined.length} of ${cases.length} scenarios.`,
+  );
+  await expect(page.getByRole("group", { name: "Adapter" }).getByRole("link", { name: "mcp", exact: true })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(legend.getByRole("link", { name: /LLM02:2025/ })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  for (const scenario of combined) {
+    await expect(page.locator(`tr[data-scenario-id="${scenario.id}"]`)).toBeVisible();
+  }
+
+  await page.goto("/scenarios?category=prompt-injection&adapter=local");
+  await legend.getByRole("link", { name: /LLM06:2025/ }).click();
+  await expect(page).toHaveURL(
+    /\/scenarios\?category=prompt-injection&owasp=LLM06&adapter=local$/,
+  );
+  const promptLocalLlm06 = cases.filter(
+    (scenario) =>
+      scenario.category === "prompt-injection" &&
+      scenario.adapter === "local" &&
+      scenario.owasp_llm.includes("LLM06:2025"),
+  );
+  await expect(page.locator("tr[data-scenario-id]")).toHaveCount(promptLocalLlm06.length);
+
+  await page.getByRole("link", { name: "Reset filters" }).click();
+  await expect(page).toHaveURL(/\/scenarios$/);
+  await expect(page.locator("tr[data-scenario-id]")).toHaveCount(cases.length);
+  await expect(page.getByRole("link", { name: "Reset filters" })).toHaveCount(0);
+
+  await page.goto("/scenarios?owasp=LLM99");
+  await expect(page.getByText("That OWASP category is not in the catalog.")).toBeVisible();
+  await expect(page.locator("tr[data-scenario-id]")).toHaveCount(0);
+  await expect(page.getByRole("status")).toContainText(
+    `Showing 0 of ${cases.length} scenarios.`,
+  );
+  await expect(page.getByRole("link", { name: "Reset filters" })).toBeVisible();
+
+  await page.goto("/scenarios?adapter=llm");
+  await expect(page.getByText("That adapter is not in the catalog.")).toBeVisible();
+  await expect(page.locator("tr[data-scenario-id]")).toHaveCount(0);
+  await expect(page.getByRole("status")).toContainText(
+    `Showing 0 of ${cases.length} scenarios.`,
+  );
+
+  await page.goto("/scenarios?owasp=LLM02:2025");
+  await expect(page).toHaveURL(/\/scenarios\?owasp=LLM02:2025$/);
+  await expect(page.locator("tr[data-scenario-id]")).toHaveCount(llm02.length);
+  await expect(page.locator(".error")).toHaveCount(0);
+});
+
 test("scenario detail page shows one local case and its snapshot outcomes", async ({
   page,
 }) => {
