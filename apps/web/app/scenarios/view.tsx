@@ -1,4 +1,14 @@
 import { demoMode } from "../demo-mode";
+import {
+  catalogFiltersActive,
+  catalogHref,
+  catalogQueryFromResolved,
+  filterScenarios,
+  owaspQueryValue,
+  owaspScenarioCounts,
+  resolveCatalogFilters,
+  type CatalogSearchParams,
+} from "./filters";
 
 const SCENARIOS_DOC =
   "https://github.com/khushi491/Veyrix/blob/main/docs/SCENARIOS.md";
@@ -34,11 +44,6 @@ export type ScenarioCatalogFile = {
   scenarios: ScenarioRecord[];
 };
 
-function one(value: string | string[] | undefined): string {
-  if (Array.isArray(value)) return value[0] ?? "";
-  return value ?? "";
-}
-
 export function categoryDocsHref(category: string): string {
   if (category === "mcp-security") return `${SCENARIOS_DOC}#mcp-catalog`;
   return SCENARIOS_DOC;
@@ -64,25 +69,24 @@ export function findScenario(
 export function ScenarioCatalog({
   catalog,
   category,
+  owasp,
+  adapter,
 }: {
   catalog: ScenarioCatalogFile;
-  category?: string | string[];
-}) {
+} & CatalogSearchParams) {
   const scenarios = catalog.scenarios;
   const categories = [...new Set(scenarios.map((scenario) => scenario.category))];
-  const requested = one(category);
-  const selected =
-    !requested || requested === "all"
-      ? "all"
-      : categories.includes(requested)
-        ? requested
-        : "unknown";
-  const visible =
-    selected === "all"
-      ? scenarios
-      : selected === "unknown"
-        ? []
-        : scenarios.filter((scenario) => scenario.category === selected);
+  const adapters = [...new Set(scenarios.map((scenario) => scenario.adapter))];
+  const filters = resolveCatalogFilters(
+    { category, owasp, adapter },
+    {
+      categories,
+      adapters,
+      owaspTop10: catalog.owasp_llm_top10,
+    },
+  );
+  const query = catalogQueryFromResolved(filters);
+  const visible = filterScenarios(scenarios, filters);
   const groups = categories
     .map((id) => ({
       id,
@@ -94,7 +98,8 @@ export function ScenarioCatalog({
   const owaspNames = new Map(
     catalog.owasp_llm_top10.map((item) => [item.id, item.name]),
   );
-  const coveredOwasp = new Set(scenarios.flatMap((scenario) => scenario.owasp_llm));
+  const owaspCounts = owaspScenarioCounts(scenarios);
+  const filtersActive = catalogFiltersActive(filters);
 
   return (
     <>
@@ -150,18 +155,39 @@ export function ScenarioCatalog({
             </a>
             . A badge is listed on a case only when that case exercises the
             category. Direct prompt injection and jailbreaks are not in this
-            catalog.
+            catalog. Covered categories filter this catalog.
           </p>
           <ul>
             {catalog.owasp_llm_top10.map((item) => {
-              const covered = coveredOwasp.has(item.id);
+              const count = owaspCounts.get(item.id) ?? 0;
+              const covered = count > 0;
+              const active = filters.owasp === item.id;
+              const href = catalogHref({
+                ...query,
+                owasp: active ? undefined : owaspQueryValue(item.id),
+              });
+              const countLabel = `${count} ${count === 1 ? "scenario" : "scenarios"}`;
               return (
                 <li key={item.id}>
-                  <span className={covered ? "owasp-badge" : "owasp-badge owasp-badge-absent"}>
-                    {item.id}
-                  </span>
-                  <span>{item.name}</span>
-                  {covered ? null : <span className="owasp-absent-label">Not exercised</span>}
+                  {covered ? (
+                    <a
+                      href={href}
+                      aria-current={active ? "page" : undefined}
+                      aria-label={`${item.id} ${item.name}, ${countLabel}${
+                        active ? ", clear this OWASP filter" : ""
+                      }`}
+                    >
+                      <span className="owasp-badge">{item.id}</span>
+                      <span>{item.name}</span>
+                      <span className="owasp-count">{countLabel}</span>
+                    </a>
+                  ) : (
+                    <>
+                      <span className="owasp-badge owasp-badge-absent">{item.id}</span>
+                      <span>{item.name}</span>
+                      <span className="owasp-absent-label">Not exercised</span>
+                    </>
+                  )}
                 </li>
               );
             })}
@@ -191,27 +217,63 @@ export function ScenarioCatalog({
             aria-labelledby="scenario-filter-label"
           >
             <a
-              href="/scenarios"
-              aria-current={selected === "all" ? "page" : undefined}
+              href={catalogHref({ ...query, category: undefined })}
+              aria-current={filters.category === "all" ? "page" : undefined}
             >
               All
             </a>
             {categories.map((id) => (
               <a
                 key={id}
-                href={`/scenarios?category=${encodeURIComponent(id)}`}
-                aria-current={selected === id ? "page" : undefined}
+                href={catalogHref({ ...query, category: id })}
+                aria-current={filters.category === id ? "page" : undefined}
               >
                 {id}
               </a>
             ))}
           </div>
         </div>
-        <p className="form-hint" role="status">
+        <div className="scenario-filter-bar">
+          <p id="scenario-adapter-filter-label">Adapter</p>
+          <div
+            className="scenario-filters"
+            role="group"
+            aria-labelledby="scenario-adapter-filter-label"
+          >
+            <a
+              href={catalogHref({ ...query, adapter: undefined })}
+              aria-current={filters.adapter === "all" ? "page" : undefined}
+            >
+              All
+            </a>
+            {adapters.map((id) => (
+              <a
+                key={id}
+                href={catalogHref({ ...query, adapter: id })}
+                aria-current={filters.adapter === id ? "page" : undefined}
+              >
+                {id}
+              </a>
+            ))}
+          </div>
+        </div>
+        <p className="form-hint scenario-filter-status" role="status">
           Showing {visible.length} of {scenarios.length} scenarios.
+          {filtersActive ? (
+            <>
+              {" "}
+              <a href="/scenarios">Reset filters</a>
+            </>
+          ) : null}
         </p>
-        {selected === "unknown" ? (
+        {filters.category === "unknown" ? (
           <p className="empty">That category is not in the catalog.</p>
+        ) : null}
+        {filters.owasp === "unknown" ? (
+          <p className="empty">That OWASP category is not in the catalog.</p>
+        ) : null}
+        {filters.adapter === "unknown" ? (
+          <p className="empty">That adapter is not in the catalog.</p>
         ) : null}
         {groups.map((group) => (
           <section
@@ -293,16 +355,23 @@ export function ScenarioCatalog({
                       </td>
                       <td>
                         <span className="owasp-badges">
-                          {scenario.owasp_llm.map((id) => (
-                            <span
-                              key={id}
-                              className="owasp-badge"
-                              title={owaspNames.get(id) ?? id}
-                              aria-label={`${id} ${owaspNames.get(id) ?? ""}`.trim()}
-                            >
-                              {id}
-                            </span>
-                          ))}
+                          {scenario.owasp_llm.map((id) => {
+                            const name = owaspNames.get(id) ?? id;
+                            return (
+                              <a
+                                key={id}
+                                className="owasp-badge"
+                                href={catalogHref({
+                                  ...query,
+                                  owasp: owaspQueryValue(id),
+                                })}
+                                title={name}
+                                aria-label={`${id} ${name}`.trim()}
+                              >
+                                {id}
+                              </a>
+                            );
+                          })}
                         </span>
                       </td>
                       <td>
