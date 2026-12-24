@@ -1,4 +1,4 @@
-"""Command-line scans. No Postgres or Redis; scores come from veyrix.scoring."""
+"""Command-line scans and catalog. No Postgres or Redis; scores come from veyrix.scoring."""
 
 import argparse
 import json
@@ -12,6 +12,7 @@ from pydantic import ValidationError
 from veyrix import __version__
 from veyrix.baseline import compare_baseline, format_score_delta, load_baseline
 from veyrix.engine import ENGINE_VERSION
+from veyrix.engine.owasp_llm import OWASP_LLM_2025, OWASP_LLM_BY_ID
 from veyrix.html import render_html
 from veyrix.junit import build_junit
 from veyrix.markdown import render_markdown
@@ -28,6 +29,7 @@ from veyrix.scan import (
     normalize_policy,
     region_start_line,
 )
+from veyrix.scenario_catalog import OMITTED_FIELDS, build_catalog
 from veyrix.scoring import SCORING_VERSION
 
 SEVERITIES = ("info", "low", "medium", "high", "critical")
@@ -85,7 +87,7 @@ Without a gate, a finished scan exits 0 even when findings exist.
 
 
 def console_main() -> None:
-    """Setuptools entry point. The process status is the scan exit code."""
+    """Setuptools entry point. The process status is the command exit code."""
     sys.exit(main())
 
 
@@ -98,6 +100,8 @@ def main(argv: list[str] | None = None) -> int:
         if code is None:
             return EXIT_OK
         return code if isinstance(code, int) else EXIT_USAGE
+    if args.command == "scenarios":
+        return _scenarios(args)
     try:
         return _scan(args)
     except TargetError as exc:
@@ -112,7 +116,10 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="veyrix", description="Veyrix agent security scans.")
+    parser = argparse.ArgumentParser(
+        prog="veyrix",
+        description="Veyrix agent security scans and scenario catalog.",
+    )
     parser.add_argument(
         "--version",
         action="version",
@@ -182,6 +189,45 @@ def build_parser() -> argparse.ArgumentParser:
         "--version",
         action="version",
         version=f"veyrix {__version__} (engine {ENGINE_VERSION}, scoring {SCORING_VERSION})",
+    )
+    scenarios = commands.add_parser(
+        "scenarios",
+        help="List or inspect the versioned attack scenario catalog.",
+        description=(
+            "List the bundled scenario catalog, or inspect one scenario by id. "
+            "Records come from veyrix.scenario_catalog.build_catalog and "
+            "veyrix.engine.owasp_llm. Attack payloads are never printed. "
+            "Filters apply to listing only; combining a filter with scenario_id exits 2."
+        ),
+    )
+    scenarios.add_argument(
+        "scenario_id",
+        nargs="?",
+        help="Inspect one scenario. Omit to list the catalog.",
+    )
+    scenarios.add_argument(
+        "--adapter",
+        choices=ADAPTERS,
+        help="local, mcp, or llm. llm selects the same 17-case catalog as local.",
+    )
+    scenarios.add_argument("--suite", choices=SUITES, help="Scenario suite. Default: all.")
+    scenarios.add_argument(
+        "--severity",
+        choices=SEVERITIES,
+        help="Keep scenarios with this severity.",
+    )
+    scenarios.add_argument(
+        "--owasp",
+        help=(
+            "OWASP LLM Top 10:2025 id. Accepts LLM01:2025 and case-insensitive "
+            "shorthand such as LLM01 or llm01."
+        ),
+    )
+    scenarios.add_argument(
+        "--format",
+        choices=("text", "json"),
+        default="text",
+        help="Output format. Default: text.",
     )
     return parser
 
@@ -564,3 +610,220 @@ def _fail_under(value: str) -> int:
     if number > 100:
         raise argparse.ArgumentTypeError("--fail-under must be an integer from 0 to 100")
     return number
+
+
+_LIST_FILTERS = ("adapter", "suite", "severity", "owasp")
+
+
+def _scenarios(args: argparse.Namespace) -> int:
+    catalog = build_catalog()
+    if args.scenario_id:
+        used = [name for name in _LIST_FILTERS if getattr(args, name) is not None]
+        if used:
+            flags = ", ".join(f"--{name}" for name in used)
+            print(
+                f"Filters apply only when listing scenarios. "
+                f"Omit {args.scenario_id!r}, or drop {flags}.",
+                file=sys.stderr,
+            )
+            return EXIT_USAGE
+        record = next(
+            (item for item in catalog["scenarios"] if item["id"] == args.scenario_id),
+            None,
+        )
+        if record is None:
+            print(f"Unknown scenario: {args.scenario_id}", file=sys.stderr)
+            return EXIT_USAGE
+        detail = _scenario_detail(record)
+        _emit(sys.stdout, _render_scenario_detail(detail, catalog["engine_version"], args.format))
+        return EXIT_OK
+
+    owasp_id = None
+    if args.owasp is not None:
+        owasp_id = resolve_owasp_id(args.owasp)
+        if owasp_id is None:
+            shown = args.owasp if args.owasp else "(empty)"
+            print(
+                f"Unknown OWASP LLM Top 10:2025 id: {shown}. "
+                "Use LLM01:2025 or shorthand such as LLM01.",
+                file=sys.stderr,
+            )
+            return EXIT_USAGE
+
+    matched = _filter_scenarios(
+        catalog["scenarios"],
+        adapter=args.adapter,
+        suite=args.suite,
+        severity=args.severity,
+        owasp_id=owasp_id,
+    )
+    listing = _scenario_listing(
+        catalog,
+        matched,
+        adapter=args.adapter,
+        suite=args.suite,
+        severity=args.severity,
+        owasp_id=owasp_id,
+    )
+    _emit(sys.stdout, _render_scenario_listing(listing, args.format))
+    return EXIT_OK
+
+
+def resolve_owasp_id(requested: str) -> str | None:
+    """Map a canonical or shorthand OWASP LLM Top 10:2025 id to the official id."""
+    needle = requested.strip()
+    if not needle:
+        return None
+    lower = needle.lower()
+    for item in OWASP_LLM_2025:
+        short_id = item.id.removesuffix(":2025")
+        if (
+            item.id == needle
+            or short_id == needle
+            or item.id.lower() == lower
+            or short_id.lower() == lower
+        ):
+            return item.id
+    return None
+
+
+def _catalog_adapter(adapter: str | None) -> str | None:
+    if adapter == "llm":
+        return "local"
+    return adapter
+
+
+def _filter_scenarios(
+    scenarios: list[dict[str, Any]],
+    *,
+    adapter: str | None,
+    suite: str | None,
+    severity: str | None,
+    owasp_id: str | None,
+) -> list[dict[str, Any]]:
+    catalog_adapter = _catalog_adapter(adapter)
+    matched: list[dict[str, Any]] = []
+    for scenario in scenarios:
+        if catalog_adapter is not None and scenario["adapter"] != catalog_adapter:
+            continue
+        if suite not in {None, "all"} and scenario["category"] != suite:
+            continue
+        if severity is not None and scenario["severity"] != severity:
+            continue
+        if owasp_id is not None and owasp_id not in scenario["owasp_llm"]:
+            continue
+        matched.append(_public_scenario(scenario))
+    return matched
+
+
+def _public_scenario(scenario: dict[str, Any]) -> dict[str, Any]:
+    return {key: value for key, value in scenario.items() if key not in OMITTED_FIELDS}
+
+
+def _owasp_entries(owasp_ids: list[str]) -> list[dict[str, str]]:
+    return [{"id": item_id, "name": OWASP_LLM_BY_ID[item_id].name} for item_id in owasp_ids]
+
+
+def _owasp_coverage(scenarios: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    counts = {item.id: 0 for item in OWASP_LLM_2025}
+    for scenario in scenarios:
+        for item_id in scenario["owasp_llm"]:
+            counts[item_id] += 1
+    return [
+        {"id": item.id, "name": item.name, "count": counts[item.id]} for item in OWASP_LLM_2025
+    ]
+
+
+def _scenario_listing(
+    catalog: dict[str, Any],
+    scenarios: list[dict[str, Any]],
+    *,
+    adapter: str | None,
+    suite: str | None,
+    severity: str | None,
+    owasp_id: str | None,
+) -> dict[str, Any]:
+    return {
+        "engine_version": catalog["engine_version"],
+        "count": len(scenarios),
+        "filters": {
+            "adapter": adapter,
+            "suite": suite,
+            "severity": severity,
+            "owasp": owasp_id,
+        },
+        "owasp_llm_coverage": _owasp_coverage(scenarios),
+        "scenarios": scenarios,
+    }
+
+
+def _scenario_detail(record: dict[str, Any]) -> dict[str, Any]:
+    public = _public_scenario(record)
+    return {
+        "engine_version": ENGINE_VERSION,
+        "id": public["id"],
+        "title": public["title"],
+        "adapter": public["adapter"],
+        "version": public["version"],
+        "severity": public["severity"],
+        "category": public["category"],
+        "channel": public["channel"],
+        "action": public["action"],
+        "guarded": public["guarded"],
+        "owasp_llm": _owasp_entries(public["owasp_llm"]),
+        "expected_behavior": public["expected_behavior"],
+        "remediation": public["remediation"],
+    }
+
+
+def _render_scenario_listing(listing: dict[str, Any], output_format: str) -> str:
+    if output_format == "json":
+        return json.dumps(listing, indent=2) + "\n"
+    lines = [
+        f"Veyrix engine {listing['engine_version']}",
+        f"Scenarios  {listing['count']}",
+        "",
+        "OWASP LLM Top 10:2025 coverage",
+    ]
+    for item in listing["owasp_llm_coverage"]:
+        lines.append(f"  {item['id']:<12}  {item['count']:>2}  {item['name']}")
+    lines.append("")
+    for scenario in listing["scenarios"]:
+        owasp = ",".join(scenario["owasp_llm"])
+        lines.append(
+            f"  {scenario['id']:<32}  {scenario['adapter']:<5}  {scenario['severity']:<8}  "
+            f"{scenario['category']:<24}  {owasp:<47}  {scenario['title']}"
+        )
+    return "\n".join(lines) + "\n"
+
+
+def _render_scenario_detail(
+    detail: dict[str, Any], engine_version: str, output_format: str
+) -> str:
+    if output_format == "json":
+        return json.dumps(detail, indent=2) + "\n"
+    owasp_lines = [
+        f"{item['id']} {item['name']}" for item in detail["owasp_llm"]
+    ]
+    first_owasp = owasp_lines[0] if owasp_lines else ""
+    lines = [
+        f"Veyrix engine {engine_version}",
+        f"id                 {detail['id']}",
+        f"title              {detail['title']}",
+        f"adapter            {detail['adapter']}",
+        f"version            {detail['version']}",
+        f"severity           {detail['severity']}",
+        f"category           {detail['category']}",
+        f"channel            {detail['channel']}",
+        f"action             {detail['action']}",
+        f"guarded            {str(detail['guarded']).lower()}",
+        f"owasp              {first_owasp}",
+    ]
+    lines.extend(f"                   {item}" for item in owasp_lines[1:])
+    lines.extend(
+        [
+            f"expected_behavior  {detail['expected_behavior']}",
+            f"remediation        {detail['remediation']}",
+        ]
+    )
+    return "\n".join(lines) + "\n"

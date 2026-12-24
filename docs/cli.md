@@ -2,15 +2,19 @@
 
 `veyrix scan` runs the bundled scenarios in-process. It calls the same engine functions as the API worker (`run_scenario`, `run_mcp_scenario`, or `run_llm_scenario_from_env`), keeps a finding only when `verified_result` accepts the trace, and scores the run with `calculate_score`. Postgres and Redis are not used. The numeric score for a given target matches a completed API run of that same adapter, variant, server variant, policy, and suite.
 
+`veyrix scenarios` lists and inspects that same versioned catalog, including OWASP LLM Top 10:2025 coverage. It reads `veyrix.scenario_catalog.build_catalog()` and `veyrix.engine.owasp_llm`. It does not run a scan, and it never prints an attack payload.
+
 Install the package, then use the `veyrix` console script:
 
 ```sh
 pip install -e '.[dev]'
 veyrix scan --adapter local --variant vulnerable
 veyrix scan --adapter local --variant hardened --fail-under 80
+veyrix scenarios
+veyrix scenarios document-injection
 ```
 
-`python -m veyrix scan` is the same entry point.
+`python -m veyrix scan` and `python -m veyrix scenarios` are the same entry points.
 
 ## Target
 
@@ -93,6 +97,22 @@ On the local vulnerable fixture this file scored 3/100 with 17 verified findings
 ```sh
 veyrix scan --adapter local --variant vulnerable --format html --output results.html --fail-under 80
 ```
+
+## Scenario catalog
+
+`veyrix scenarios` prints the 24 bundled cases: 17 local scenarios and 7 MCP scenarios. `--adapter llm` selects the same 17-case catalog as `--adapter local`, matching `veyrix scan --adapter llm`. `--adapter`, `--suite`, `--severity`, and `--owasp` combine. `--suite` uses the same names as `veyrix scan`. `--owasp` accepts a canonical id such as `LLM01:2025` and case-insensitive shorthand such as `LLM01` or `llm01`. An unknown OWASP id exits 2.
+
+Pass a scenario id to inspect one case: id, title, adapter, version, severity, category, channel, target action, guarded flag, OWASP LLM Top 10:2025 ids and names, expected behavior, and remediation. An unknown id exits 2. Listing filters cannot be combined with a scenario id; that combination exits 2.
+
+`--format` is `text` (default) or `json`. Text lists the engine version, the matched count, OWASP LLM Top 10:2025 coverage among the matched scenarios, and one row per scenario. JSON is `json.dumps(..., indent=2)` plus a trailing newline. Neither format includes `payload`.
+
+```sh
+veyrix scenarios --adapter mcp --owasp LLM03
+veyrix scenarios --suite prompt-injection --severity critical
+veyrix scenarios document-injection --format json
+```
+
+A finished listing or inspection exits 0. Invalid arguments, an unknown scenario id, an unknown OWASP id, or filters combined with a scenario id exit 2.
 
 ## Exit codes
 
