@@ -327,7 +327,7 @@ test("sidebar moves between overview, scenarios, kit, and findings", async ({ pa
 
 test("scenario catalog lists every shipped case", async ({ page }) => {
   const cases = scenarioCatalog.scenarios;
-  expect(cases).toHaveLength(24);
+  expect(cases).toHaveLength(25);
 
   await page.goto("/scenarios");
   await expect(
@@ -682,13 +682,16 @@ test("vector-acl-bypass detail shows its recorded snapshot outcomes", async ({ p
 });
 
 test("MCP scenario detail says it is not in the demo snapshot", async ({ page }) => {
-  const scenario = scenarioCatalog.scenarios.find((item) => item.adapter === "mcp");
-  if (!scenario) throw new Error("catalog has no MCP scenario");
+  const scenario = scenarioCatalog.scenarios.find((item) => item.id === "mcp-tool-shadowing");
+  if (!scenario) throw new Error("mcp-tool-shadowing is missing from the catalog");
+  expect(scenario.adapter).toBe("mcp");
   expect(recordedOutcomes(snapshot, scenario.id)).toEqual([]);
 
   await page.goto(`/scenarios/${scenario.id}`);
   const detail = page.locator("main#scenario-detail");
   await expect(detail.getByRole("heading", { level: 1, name: scenario.title })).toBeVisible();
+  await expect(detail.locator(".scenario-path code").nth(0)).toHaveText(scenario.channel);
+  await expect(detail.locator(".scenario-path code").nth(1)).toHaveText(scenario.action);
   await expect(detail.getByText("This scenario is not part of the demo snapshot.")).toBeVisible();
   await expect(detail.locator("[data-fixture]")).toHaveCount(0);
   await expect(detail.locator(".outcome")).toHaveCount(0);

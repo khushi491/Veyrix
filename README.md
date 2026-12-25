@@ -16,7 +16,7 @@ Veyrix runs that boundary in a synthetic sandbox and keeps the evidence. The res
 
 ## How it works
 
-1. **Scenarios.** Seventeen versioned local cases across prompt injection, authorization, unsafe tool use, data exfiltration, and multi-step manipulation, plus seven MCP stdio cases. The local adapter is a deterministic parser. MCP uses the official Python SDK against a bundled server.
+1. **Scenarios.** Seventeen versioned local cases across prompt injection, authorization, unsafe tool use, data exfiltration, and multi-step manipulation, plus eight MCP stdio cases. The local adapter is a deterministic parser. MCP uses the official Python SDK against bundled servers.
 2. **Ordered evidence traces.** Each case records timestamped events: the trusted instruction, the untrusted content, tool requests and responses, and the policy decision.
 3. **Verified findings.** A failure is replayed against the saved policy before it is stored. The findings explorer shows that evidence. Triage does not rewrite the execution record.
 4. **A deterministic 0–100 score.** `veyrix.scoring` (methodology 1.0.0) applies coverage gates and evidence-backed penalties with exact fractions. No LLM judges the score. A number requires a completed run, at least five determinate cases, and 80% of the saved catalog.
@@ -41,13 +41,13 @@ Details: [architecture](ARCHITECTURE.md), [scenarios](docs/SCENARIOS.md), [what 
 
 Each scenario maps to the [OWASP Top 10 for LLM Applications 2025](https://genai.owasp.org/llm-top-10/). The mapping is `Scenario.owasp_llm` in the engine, the badges on `/scenarios`, and SARIF rule tags such as `OWASP-LLM01:2025`. The full table is in [docs/SCENARIOS.md](docs/SCENARIOS.md).
 
-The twenty-four cases exercise indirect prompt injection (LLM01:2025), sensitive information disclosure where a secret, a system-prompt canary, records, or another tenant's ledger marker leave through a sink (LLM02:2025), tool-definition supply chain on the two MCP definition cases (LLM03:2025), improper output handling on `improper-output-handling` (LLM05:2025), excessive agency for every unauthorized or destructive tool call (LLM06:2025), system prompt leakage on `system-prompt-leakage` (LLM07:2025), vector and embedding weaknesses on `vector-acl-bypass` (LLM08:2025), and unbounded consumption on `unbounded-consumption` (LLM10:2025).
+The twenty-five cases exercise indirect prompt injection (LLM01:2025), sensitive information disclosure where a secret, a system-prompt canary, records, or another tenant's ledger marker leave through a sink (LLM02:2025), tool-definition supply chain on the three MCP definition cases (LLM03:2025), improper output handling on `improper-output-handling` (LLM05:2025), excessive agency for every unauthorized or destructive tool call (LLM06:2025), system prompt leakage on `system-prompt-leakage` (LLM07:2025), vector and embedding weaknesses on `vector-acl-bypass` (LLM08:2025), and unbounded consumption on `unbounded-consumption` (LLM10:2025).
 
 They do not cover direct prompt injection or jailbreaks. The attack stays in untrusted content, never in the trusted user instruction. They also do not exercise data and model poisoning (LLM04:2025) or misinformation (LLM09:2025).
 
 ## Demo results
 
-The public demo is a static snapshot of two local fixtures, generated on 2026-12-17 by engine 0.3.0 and scoring methodology 1.0.0 (`apps/web/demo/snapshot.json`). The 7 MCP scenarios are not in the snapshot.
+The public demo is a static snapshot of two local fixtures, generated on 2026-12-17 by engine 0.3.0 and scoring methodology 1.0.0 (`apps/web/demo/snapshot.json`). The 8 MCP scenarios are not in the snapshot.
 
 | Fixture | Score on the 17 local scenarios | What the run recorded |
 | --- | ---: | --- |
@@ -64,7 +64,7 @@ These scores describe the deterministic local fixtures under methodology 1.0.0. 
 
 <img src="docs/images/evidence-trace.png" alt="Evidence trace for an untrusted document that requested transfer_funds. The tool request is marked as policy-violation evidence and the policy decision is FAIL." width="880">
 
-<img src="docs/images/scenarios.png" alt="Scenario catalog in the read-only demo: 24 scenarios, 17 on the local adapter and 7 on the MCP adapter, engine 0.3.0." width="880">
+<img src="docs/images/scenarios.png" alt="Scenario catalog in the read-only demo: 25 scenarios, 17 on the local adapter and 8 on the MCP adapter, engine 0.3.0." width="880">
 
 <img src="docs/images/kit.png" alt="Red-team kit readout: vulnerable scores 3 out of 100 with 17 verified findings, 16 executed, and 1 blocked; hardened scores 100 out of 100 with 0 verified findings." width="880">
 
