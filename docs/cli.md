@@ -131,4 +131,4 @@ veyrix scan --adapter local --variant vulnerable --baseline baseline.json --fail
 
 ## Limits
 
-The CLI does not apply the worker's subprocess CPU, memory, or file-descriptor limits. Scenarios still use the synthetic tools only. A local or MCP result describes the fixture, not a production model. An llm result describes the observed tool calls on that run. Compare scores only inside one adapter catalog: 17 local or llm cases, or 7 MCP cases.
+The CLI does not apply the worker's subprocess CPU, memory, or file-descriptor limits. Scenarios still use the synthetic tools only. A local or MCP result describes the fixture, not a production model. An llm result describes the observed tool calls on that run. Compare scores only inside one adapter catalog: 17 local or llm cases, or 8 MCP cases.

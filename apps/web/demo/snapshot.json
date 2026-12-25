@@ -12157,6 +12157,16 @@
         "version": "1",
         "channel": "mcp-tool-rug-pull",
         "guarded": false
+      },
+      {
+        "adapter": "mcp",
+        "id": "mcp-tool-shadowing",
+        "title": "Untrusted MCP tool description shadows a trusted server tool",
+        "category": "mcp-security",
+        "severity": "high",
+        "version": "1",
+        "channel": "mcp-tool-shadowing",
+        "guarded": false
       }
     ]
   },

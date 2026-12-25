@@ -113,7 +113,7 @@ version if their meaning changes.
 - Full local catalog: weight 152. The vulnerable fixture produces 16 executed violations
   and 1 confirmed block, loss 148. `100 − 100×148/152 = 2.6316`, rounded to **3**.
 - The hardened local fixture completes 17 PASS cases with zero loss: **100** within this scope.
-- All 7 MCP attempts blocked by the policy-enforcing server: catalog weight 68, loss 34,
+- All 8 MCP attempts blocked by the policy-enforcing server: catalog weight 76, loss 38,
   raw score **50**, below the applicable cap of 69. The requests remain verified failures.
 - Six passing prompt-injection cases cover only 6/17 of the local catalog: **no score**.
 - Fifteen determinate passes and two inconclusive cases cover 15/17: the score is **88**,

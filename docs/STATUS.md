@@ -13,9 +13,10 @@ Tasks are committed and pushed individually after verification.
 5. Scenario catalog: 17 versioned cases across 5 categories; in-memory files, records,
    payment ledger, email/outbound sinks; chained tool responses; synthetic secret redaction;
    suite selection; guarded execution distinguishes attempted from executed violations.
-6. MCP: official SDK stdio client, seven versioned scenarios, tool discovery and resources,
+6. MCP: official SDK stdio client, eight versioned scenarios, tool discovery and resources,
    vulnerable and policy-enforcing servers, independently configurable agent behavior,
-   SDK/protocol metadata and actual transport evidence.
+   SDK/protocol metadata and actual transport evidence. `mcp-tool-shadowing` launches
+   a trusted server and an untrusted helper server in one case.
 7. Findings explorer: transactional verified evidence indexing, project-scoped search
    and filters, pagination, dedicated dashboard view, evidence timelines, reproducibility
    details, immutable source results, audited triage and idempotent historical indexing.
