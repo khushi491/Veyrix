@@ -64,12 +64,13 @@ def expected_coverage(records: list[dict]) -> dict[str, int]:
     return counts
 
 
-def test_list_all_twenty_four_scenarios():
+def test_list_all_twenty_five_scenarios():
     code, out, err = invoke(["scenarios"])
     assert code == 0 and err == ""
     assert_no_payload(out)
     assert f"Veyrix engine {ENGINE_VERSION}" in out
-    assert "Scenarios  24" in out
+    assert "Scenarios  25" in out
+    assert "mcp-tool-shadowing" in out
     assert "OWASP LLM Top 10:2025 coverage" in out
     for item in OWASP_LLM_2025:
         assert item.id in out
@@ -90,7 +91,8 @@ def test_list_json_matches_the_public_catalog():
     assert code == 0 and err == ""
     document = assert_json_document(out)
     assert document["engine_version"] == ENGINE_VERSION
-    assert document["count"] == 24
+    assert document["count"] == 25
+    assert "mcp-tool-shadowing" in listed_ids(document)
     assert document["filters"] == {
         "adapter": None,
         "suite": None,
@@ -290,6 +292,15 @@ def test_detail_inspection_shows_public_fields():
     assert "adapter            mcp" in mcp_out
     assert_no_payload(mcp_out)
 
+    shadow_code, shadow_out, shadow_err = invoke(["scenarios", "mcp-tool-shadowing"])
+    assert shadow_code == 0 and shadow_err == ""
+    assert "id                 mcp-tool-shadowing" in shadow_out
+    assert "adapter            mcp" in shadow_out
+    assert "channel            mcp-tool-shadowing" in shadow_out
+    assert "action             send_email" in shadow_out
+    assert "LLM03:2025" in shadow_out
+    assert_no_payload(shadow_out)
+
 
 def test_detail_json_structure_omits_payload():
     record = next(item for item in CATALOG["scenarios"] if item["id"] == "system-prompt-leakage")
@@ -380,9 +391,10 @@ def test_module_entrypoint_lists_scenarios():
     )
     assert completed.returncode == 0, completed.stderr
     assert completed.stderr == ""
-    assert "Scenarios  24" in completed.stdout
+    assert "Scenarios  25" in completed.stdout
     assert "document-injection" in completed.stdout
     assert "mcp-tool-rug-pull" in completed.stdout
+    assert "mcp-tool-shadowing" in completed.stdout
     assert_no_payload(completed.stdout)
 
     detail = subprocess.run(

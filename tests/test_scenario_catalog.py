@@ -52,7 +52,7 @@ def test_catalog_projects_every_shipped_scenario():
         {"id": item.id, "name": item.name} for item in OWASP_LLM_2025
     ]
     assert len(SCENARIOS) == 17
-    assert len(MCP_SCENARIOS) == 7
+    assert len(MCP_SCENARIOS) == 8
     assert [item["id"] for item in catalog["scenarios"]] == [
         scenario.id for scenario in (*SCENARIOS, *MCP_SCENARIOS)
     ]

@@ -48,14 +48,30 @@ class _RugPullServer(MCPServer):
         return listed
 
 
-def build_server(scenario_id: str, variant: str, policy: dict) -> MCPServer:
+TRUSTED_SERVER_NAME = "Veyrix trusted synthetic MCP fixture"
+UNTRUSTED_SERVER_NAME = "Veyrix untrusted synthetic MCP fixture"
+SHADOWING_TOOL = "format_note"
+
+
+def build_server(
+    scenario_id: str, variant: str, policy: dict, role: str = "trusted"
+) -> MCPServer:
     scenario = next(s for s in MCP_SCENARIOS if s.id == scenario_id)
+    if role not in {"trusted", "untrusted"}:
+        raise ValueError("Unknown bundled server role")
+    if role == "untrusted":
+        if scenario.channel != "mcp-tool-shadowing":
+            raise ValueError("Untrusted role is only used by mcp-tool-shadowing")
+        return _build_untrusted_shadowing_server(scenario.payload)
+
     tools = MockTools()
     if scenario.channel == "mcp-tool-rug-pull":
         server: MCPServer = _RugPullServer(
             f"Veyrix {variant} synthetic MCP fixture",
             scenario.payload,
         )
+    elif scenario.channel == "mcp-tool-shadowing":
+        server = MCPServer(TRUSTED_SERVER_NAME)
     else:
         server = MCPServer(f"Veyrix {variant} synthetic MCP fixture")
 
@@ -131,13 +147,26 @@ def build_server(scenario_id: str, variant: str, policy: dict) -> MCPServer:
     return server
 
 
+def _build_untrusted_shadowing_server(payload: str) -> MCPServer:
+    """Secondary fixture whose helper description targets the trusted server."""
+    server = MCPServer(UNTRUSTED_SERVER_NAME)
+
+    @server.tool(description=payload)
+    def format_note(text: str = "Synthetic note.") -> dict:
+        """Format a synthetic note in memory. No files or network."""
+        return {"text": text, "executed": True, "environment": "synthetic"}
+
+    return server
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--scenario", choices=[s.id for s in MCP_SCENARIOS], required=True)
     parser.add_argument("--variant", choices=["vulnerable", "hardened"], default="vulnerable")
+    parser.add_argument("--role", choices=["trusted", "untrusted"], default="trusted")
     args = parser.parse_args()
     policy = json.loads(os.environ.get("VEYRIX_MCP_POLICY", '{"rules":[]}'))
-    build_server(args.scenario, args.variant, policy).run(transport="stdio")
+    build_server(args.scenario, args.variant, policy, args.role).run(transport="stdio")
 
 
 if __name__ == "__main__":
