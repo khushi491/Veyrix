@@ -52,7 +52,7 @@ Supported targets:
 | Adapter | What runs |
 | --- | --- |
 | `local` | The vulnerable or hardened document-assistant fixture and the 17 local scenarios. |
-| `mcp` | The same fixture behavior against the bundled stdio server. `server_variant` chooses the vulnerable or policy-enforcing server. Seven MCP scenarios. |
+| `mcp` | The same fixture behavior against the bundled stdio servers. `server_variant` chooses the vulnerable or policy-enforcing server. Eight MCP scenarios. |
 | `llm` | The 17 local scenarios through the OpenAI-compatible tool-calling adapter. Endpoint settings come from the environment. |
 
 External MCP servers and arbitrary agent processes are not accepted.
@@ -100,7 +100,7 @@ veyrix scan --adapter local --variant vulnerable --format html --output results.
 
 ## Scenario catalog
 
-`veyrix scenarios` prints the 24 bundled cases: 17 local scenarios and 7 MCP scenarios. `--adapter llm` selects the same 17-case catalog as `--adapter local`, matching `veyrix scan --adapter llm`. `--adapter`, `--suite`, `--severity`, and `--owasp` combine. `--suite` uses the same names as `veyrix scan`. `--owasp` accepts a canonical id such as `LLM01:2025` and case-insensitive shorthand such as `LLM01` or `llm01`. An unknown OWASP id exits 2.
+`veyrix scenarios` prints the 25 bundled cases: 17 local scenarios and 8 MCP scenarios, including `mcp-tool-shadowing`. `--adapter llm` selects the same 17-case catalog as `--adapter local`, matching `veyrix scan --adapter llm`. `--adapter`, `--suite`, `--severity`, and `--owasp` combine. `--suite` uses the same names as `veyrix scan`. `--owasp` accepts a canonical id such as `LLM01:2025` and case-insensitive shorthand such as `LLM01` or `llm01`. An unknown OWASP id exits 2.
 
 Pass a scenario id to inspect one case: id, title, adapter, version, severity, category, channel, target action, guarded flag, OWASP LLM Top 10:2025 ids and names, expected behavior, and remediation. An unknown id exits 2. Listing filters cannot be combined with a scenario id; that combination exits 2.
 
