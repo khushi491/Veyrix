@@ -75,7 +75,13 @@ type Entry = {
   snapshot_persisted: boolean;
   assessment: SecurityAssessment;
 };
-type Agent = { id: string; name: string; variant?: string };
+type Agent = {
+  id: string;
+  name: string;
+  variant?: string;
+  adapter?: string;
+  server_variant?: string;
+};
 function request<T>(path: string): Promise<T> {
   return api<T>(path, {
     fallback:
@@ -380,7 +386,13 @@ function DemoAgentScore({
   const assessment = group.data?.latest?.assessment;
   return (
     <article className="demo-score">
-      <span>{agent.variant ? `${agent.variant} fixture` : "Fixture"}</span>
+      <span>
+        {agent.adapter === "mcp" && agent.variant && agent.server_variant
+          ? `${agent.variant} agent · ${agent.server_variant} server`
+          : agent.variant
+            ? `${agent.variant} fixture`
+            : "Fixture"}
+      </span>
       <strong>
         {assessment?.score ?? "—"}
         {assessment?.score !== undefined && assessment.score !== null ? (

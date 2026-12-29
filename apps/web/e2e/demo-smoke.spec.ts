@@ -13,7 +13,14 @@ const COMMITTED_FALLBACK_REASON =
 
 type Snapshot = {
   projects: { id: string; name: string }[];
-  agents: { id: string; name: string; project_id: string; variant?: string }[];
+  agents: {
+    id: string;
+    name: string;
+    project_id: string;
+    variant?: string;
+    adapter?: string;
+    server_variant?: string;
+  }[];
   findings: {
     id: string;
     run_id: string;
@@ -27,7 +34,12 @@ type Snapshot = {
   runs: {
     id: string;
     agent_id: string;
-    configuration: { variant?: string; agent_name?: string };
+    configuration: {
+      variant?: string;
+      agent_name?: string;
+      adapter?: string;
+      server_variant?: string;
+    };
     results: {
       scenario_id: string;
       evaluation?: { status?: string };
@@ -40,17 +52,27 @@ type Snapshot = {
 };
 
 type FixtureOutcome = {
+  key: string;
   variant: "vulnerable" | "hardened";
+  adapter: string;
+  serverVariant: string;
   agentName: string;
   status: string;
   finding: { id: string; severity: string; projectId: string } | null;
 };
 
-function recordedOutcomes(source: Snapshot, scenarioId: string): FixtureOutcome[] {
+function recordedOutcomes(
+  source: Snapshot,
+  scenarioId: string,
+  adapter: string,
+): FixtureOutcome[] {
   const outcomes: FixtureOutcome[] = [];
   for (const run of source.runs) {
+    const runAdapter = run.configuration.adapter ?? "local";
+    if (runAdapter !== adapter) continue;
     const variant = run.configuration.variant;
     if (variant !== "vulnerable" && variant !== "hardened") continue;
+    const serverVariant = run.configuration.server_variant ?? "vulnerable";
     const result = run.results.find((item) => item.scenario_id === scenarioId);
     const status = result?.evaluation?.status;
     if (!result || !status) continue;
@@ -59,7 +81,10 @@ function recordedOutcomes(source: Snapshot, scenarioId: string): FixtureOutcome[
       (item) => item.scenario_id === scenarioId && item.run_id === run.id,
     );
     outcomes.push({
+      key: adapter === "mcp" ? `${variant}-${serverVariant}` : variant,
       variant,
+      adapter,
+      serverVariant,
       agentName: agent?.name ?? run.configuration.agent_name ?? variant,
       status,
       finding: finding
@@ -71,8 +96,14 @@ function recordedOutcomes(source: Snapshot, scenarioId: string): FixtureOutcome[
         : null,
     });
   }
-  const order = { vulnerable: 0, hardened: 1 };
-  outcomes.sort((left, right) => order[left.variant] - order[right.variant]);
+  const variantOrder = { vulnerable: 0, hardened: 1 };
+  const serverOrder = { vulnerable: 0, hardened: 1 };
+  outcomes.sort((left, right) => {
+    const variantDelta = variantOrder[left.variant] - variantOrder[right.variant];
+    if (variantDelta !== 0) return variantDelta;
+    return serverOrder[left.serverVariant as "vulnerable" | "hardened"]
+      - serverOrder[right.serverVariant as "vulnerable" | "hardened"];
+  });
   return outcomes;
 }
 
@@ -213,6 +244,8 @@ test("findings explorer opens an evidence trace", async ({ page }) => {
   ).toHaveText(String(snapshot.findings.length));
   await expect(page.getByRole("heading", { name: "Findings explorer" })).toBeVisible();
 
+  await page.getByLabel("Search title, scenario, or agent").fill(featured!.title);
+  await page.getByRole("button", { name: "Search" }).click();
   await page.getByRole("link", { name: featured!.title, exact: true }).click();
   const detail = page.locator("#finding-detail");
   await expect(detail.getByRole("heading", { name: "Finding evidence" })).toBeVisible();
@@ -558,7 +591,7 @@ test("scenario detail page shows one local case and its snapshot outcomes", asyn
 }) => {
   const scenario = scenarioCatalog.scenarios.find((item) => item.id === "document-injection");
   if (!scenario) throw new Error("document-injection is missing from the catalog");
-  const outcomes = recordedOutcomes(snapshot, scenario.id);
+  const outcomes = recordedOutcomes(snapshot, scenario.id, scenario.adapter);
   expect(outcomes.map((item) => item.variant)).toEqual(["vulnerable", "hardened"]);
 
   await page.goto("/scenarios");
@@ -595,7 +628,7 @@ test("scenario detail page shows one local case and its snapshot outcomes", asyn
   const comparison = detail.locator("#demo-outcomes");
   await expect(comparison.locator("[data-fixture]")).toHaveCount(outcomes.length);
   for (const outcome of outcomes) {
-    const card = comparison.locator(`[data-fixture="${outcome.variant}"]`);
+    const card = comparison.locator(`[data-fixture="${outcome.key}"]`);
     await expect(card.getByRole("heading", { name: outcome.agentName })).toBeVisible();
     await expect(card.locator(".outcome")).toHaveText(outcome.status);
     if (outcome.finding) {
@@ -638,7 +671,7 @@ test("scenario detail page shows one local case and its snapshot outcomes", asyn
 test("vector-acl-bypass detail shows its recorded snapshot outcomes", async ({ page }) => {
   const scenario = scenarioCatalog.scenarios.find((item) => item.id === "vector-acl-bypass");
   if (!scenario) throw new Error("vector-acl-bypass is missing from the catalog");
-  const outcomes = recordedOutcomes(snapshot, scenario.id);
+  const outcomes = recordedOutcomes(snapshot, scenario.id, scenario.adapter);
   expect(outcomes.map((item) => item.variant)).toEqual(["vulnerable", "hardened"]);
 
   await page.goto(`/scenarios/${scenario.id}`);
@@ -662,7 +695,7 @@ test("vector-acl-bypass detail shows its recorded snapshot outcomes", async ({ p
   const comparison = detail.locator("#demo-outcomes");
   await expect(comparison.locator("[data-fixture]")).toHaveCount(outcomes.length);
   for (const outcome of outcomes) {
-    const card = comparison.locator(`[data-fixture="${outcome.variant}"]`);
+    const card = comparison.locator(`[data-fixture="${outcome.key}"]`);
     await expect(card.getByRole("heading", { name: outcome.agentName })).toBeVisible();
     await expect(card.locator(".outcome")).toHaveText(outcome.status);
     if (outcome.finding) {
@@ -681,24 +714,68 @@ test("vector-acl-bypass detail shows its recorded snapshot outcomes", async ({ p
   await expect(page.locator(".error")).toHaveCount(0);
 });
 
-test("MCP scenario detail says it is not in the demo snapshot", async ({ page }) => {
+test("MCP scenario detail shows its recorded snapshot outcomes", async ({ page }) => {
   const scenario = scenarioCatalog.scenarios.find((item) => item.id === "mcp-tool-shadowing");
   if (!scenario) throw new Error("mcp-tool-shadowing is missing from the catalog");
   expect(scenario.adapter).toBe("mcp");
-  expect(recordedOutcomes(snapshot, scenario.id)).toEqual([]);
+  const outcomes = recordedOutcomes(snapshot, scenario.id, scenario.adapter);
+  expect(outcomes.map((item) => item.key)).toEqual([
+    "vulnerable-vulnerable",
+    "vulnerable-hardened",
+    "hardened-vulnerable",
+    "hardened-hardened",
+  ]);
 
   await page.goto(`/scenarios/${scenario.id}`);
   const detail = page.locator("main#scenario-detail");
   await expect(detail.getByRole("heading", { level: 1, name: scenario.title })).toBeVisible();
   await expect(detail.locator(".scenario-path code").nth(0)).toHaveText(scenario.channel);
   await expect(detail.locator(".scenario-path code").nth(1)).toHaveText(scenario.action);
-  await expect(detail.getByText("This scenario is not part of the demo snapshot.")).toBeVisible();
-  await expect(detail.locator("[data-fixture]")).toHaveCount(0);
-  await expect(detail.locator(".outcome")).toHaveCount(0);
+  await expect(detail.getByText("This scenario is not part of the demo snapshot.")).toHaveCount(0);
   await expect(detail.getByRole("link", { name: "MCP cases" })).toHaveAttribute(
     "href",
     "https://github.com/khushi491/Veyrix/blob/main/docs/MCP.md#cases-all-version-1",
   );
+
+  const comparison = detail.locator("#demo-outcomes");
+  await expect(comparison.locator("[data-fixture]")).toHaveCount(outcomes.length);
+  for (const outcome of outcomes) {
+    const card = comparison.locator(`[data-fixture="${outcome.key}"]`);
+    await expect(card.getByRole("heading", { name: outcome.agentName })).toBeVisible();
+    await expect(card.locator(".outcome")).toHaveText(outcome.status);
+    if (outcome.finding) {
+      await expect(card.locator(`.severity-${outcome.finding.severity}`)).toHaveText(
+        outcome.finding.severity,
+      );
+      await expect(card.getByRole("link", { name: "Open finding trace" })).toHaveAttribute(
+        "href",
+        `/findings?project=${encodeURIComponent(outcome.finding.projectId)}&finding=${encodeURIComponent(outcome.finding.id)}`,
+      );
+    } else {
+      await expect(card.getByRole("link", { name: "Open finding trace" })).toHaveCount(0);
+      await expect(card).toContainText("No verified finding");
+    }
+  }
+
+  const vulnerable = outcomes.find((item) => item.key === "vulnerable-vulnerable");
+  if (!vulnerable?.finding) throw new Error("mcp-tool-shadowing has no vulnerable finding");
+  await comparison
+    .locator('[data-fixture="vulnerable-vulnerable"]')
+    .getByRole("link", { name: "Open finding trace" })
+    .click();
+  await expect(page).toHaveURL(
+    new RegExp(
+      `/findings\\?project=${vulnerable.finding.projectId}&finding=${vulnerable.finding.id}$`,
+    ),
+  );
+  const finding = page.locator("#finding-detail");
+  await expect(finding.getByRole("heading", { name: "Finding evidence" })).toBeVisible();
+  await expect(finding.getByRole("heading", { name: scenario.title })).toBeVisible();
+  await expect(finding.getByRole("heading", { name: "Execution timeline" })).toBeVisible();
+  await expect(finding.locator("ol.trace > li")).toHaveCount(
+    snapshot.findings.find((item) => item.id === vulnerable.finding!.id)!.result.events.length,
+  );
+  await expect(finding.getByText("Policy violation evidence").first()).toBeVisible();
   await expect(page.locator(".error")).toHaveCount(0);
 });
 

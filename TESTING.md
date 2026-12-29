@@ -80,7 +80,7 @@ NEXT_PUBLIC_VEYRIX_DEMO=true npm run build
 npm audit --omit=dev --audit-level=high
 ```
 
-`make demo-snapshot` regenerates `apps/web/demo/snapshot.json` from the local engine.
+`make demo-snapshot` regenerates `apps/web/demo/snapshot.json` from the local and MCP engines.
 `make kit-snapshot` regenerates `apps/web/demo/kit-scan.json` from `veyrix scan`.
 `make scenario-catalog` regenerates `apps/web/demo/scenarios.json` from
 `veyrix.engine.catalog`. `tests/test_demo_snapshot.py` checks the demo snapshot
@@ -112,7 +112,7 @@ and `/scenarios` (every id in `apps/web/demo/scenarios.json`, plus category,
 OWASP LLM Top 10, and adapter filters). They follow a catalog title to `/scenarios/[id]`, check a local case
 against the vulnerable and hardened rows in `apps/web/demo/snapshot.json`, check
 that `vector-acl-bypass` shows those recorded outcomes, check that an MCP case
-says it is not part of that snapshot, and expect a 404 for an unknown id. They also follow the sidebar and the overview kit link between those pages. A test
+shows the four recorded agent and server combinations, and expect a 404 for an unknown id. They also follow the sidebar and the overview kit link between those pages. A test
 fails if Chromium logs a console error, a same-origin response returns an error
 status, or the page requests another origin. The unknown-id test is the
 exception: that 404 is the expected response. These are smoke tests, not visual

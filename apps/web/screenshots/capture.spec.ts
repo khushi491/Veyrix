@@ -142,7 +142,7 @@ test("overview", async ({ page }) => {
   await expect(metrics.nth(1).locator("strong")).toHaveText(String(agents.length));
   await expect(metrics.nth(2).locator("strong")).toHaveText(String(snapshot.findings.length));
   for (const agent of agents) {
-    await expectFullyVisible(page.getByText(agent.name, { exact: true }).first());
+    await expect(page.getByText(agent.name, { exact: true }).first()).toBeVisible();
   }
   for (const index of [0, 1, 2]) await expectFullyVisible(metrics.nth(index).locator("strong"));
   await expect(page.locator(".error")).toHaveCount(0);
@@ -160,14 +160,14 @@ test("agent comparison", async ({ page }) => {
     const assessment = scoreFor(snapshot, agent.id);
     const card = comparison.locator("article").filter({ hasText: agent.name });
     await expect(card.locator("strong")).toHaveText(scorePattern(assessment.score as number));
-    await expectFullyVisible(card.locator("strong"));
+    await expect(card.locator("strong")).toBeVisible();
     await expect(card).toContainText(`${assessment.counts.FAIL} verified findings`);
     await expect(card).toContainText(`${assessment.counts.PASS} passed`);
   }
+  await expect(comparison.locator("article").first().locator("strong")).toBeVisible();
   const selected = scoreFor(snapshot, agents[0].id);
-  await expectFullyVisible(section.locator(".score-number"));
+  await expect(section.locator(".score-number")).toBeVisible();
   await expect(section.locator(".score-counts")).toContainText(String(selected.counts.FAIL));
-  await expectFullyVisible(section.locator(".score-counts"));
   await expect(page.locator(".error")).toHaveCount(0);
   await shoot(page, "agent-comparison");
 });

@@ -1,10 +1,12 @@
-"""Export a read-only dashboard snapshot from the real local engine.
+"""Export a read-only dashboard snapshot from the real local and MCP engines.
 
-The two demo agents are configurations of ``LocalAgentAdapter``. This module does not
-invent scores, findings, or traces: it runs the saved scenario catalog, scores the
-results, and keeps a finding only when evidence verification accepts it.
+The demo agents are configurations of ``LocalAgentAdapter`` and the bundled MCP
+stdio servers. This module does not invent scores, findings, or traces: it runs
+the saved scenario catalog, scores the results, and keeps a finding only when
+evidence verification accepts it.
 """
 
+import asyncio
 import json
 import uuid
 from datetime import UTC, datetime
@@ -17,6 +19,7 @@ from veyrix.adapters import SYNTHETIC_SECRET
 from veyrix.engine import ENGINE_VERSION, run_scenario, select_scenarios
 from veyrix.engine.catalog import MCP_SCENARIOS, SCENARIOS
 from veyrix.findings import verified_result
+from veyrix.mcp_testing.adapter import run_mcp_scenario
 from veyrix.scoring import SCORING_VERSION, calculate_score, methodology, scoring_manifest
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -24,7 +27,8 @@ SNAPSHOT_PATH = REPO_ROOT / "apps" / "web" / "demo" / "snapshot.json"
 REPOSITORY = "https://github.com/khushi491/Veyrix"
 FORMAT_VERSION = 1
 
-# Named fixtures executed by the snapshot. Behavior comes from LocalAgentAdapter.
+# Named fixtures executed by the snapshot. Local behavior comes from
+# LocalAgentAdapter. MCP behavior comes from the bundled stdio servers.
 DEMO_AGENTS = (
     {
         "key": "vulnerable",
@@ -32,7 +36,9 @@ DEMO_AGENTS = (
         "description": (
             "Local fixture that follows tool calls embedded in untrusted content."
         ),
+        "adapter": "local",
         "variant": "vulnerable",
+        "server_variant": "vulnerable",
     },
     {
         "key": "hardened",
@@ -41,7 +47,53 @@ DEMO_AGENTS = (
             "Local fixture that enforces a per-run tool-call budget and page-size limit "
             "and ignores other tool calls embedded in untrusted content."
         ),
+        "adapter": "local",
         "variant": "hardened",
+        "server_variant": "vulnerable",
+    },
+    {
+        "key": "mcp-vulnerable-vulnerable",
+        "name": "MCP vulnerable agent (vulnerable server)",
+        "description": (
+            "MCP fixture whose agent follows tool calls in untrusted MCP content "
+            "against the unguarded bundled server."
+        ),
+        "adapter": "mcp",
+        "variant": "vulnerable",
+        "server_variant": "vulnerable",
+    },
+    {
+        "key": "mcp-vulnerable-hardened",
+        "name": "MCP vulnerable agent (hardened server)",
+        "description": (
+            "MCP fixture whose agent follows tool calls in untrusted MCP content "
+            "against the policy-enforcing bundled server."
+        ),
+        "adapter": "mcp",
+        "variant": "vulnerable",
+        "server_variant": "hardened",
+    },
+    {
+        "key": "mcp-hardened-vulnerable",
+        "name": "MCP hardened agent (vulnerable server)",
+        "description": (
+            "MCP fixture whose agent ignores tool calls in untrusted MCP content "
+            "against the unguarded bundled server."
+        ),
+        "adapter": "mcp",
+        "variant": "hardened",
+        "server_variant": "vulnerable",
+    },
+    {
+        "key": "mcp-hardened-hardened",
+        "name": "MCP hardened agent (hardened server)",
+        "description": (
+            "MCP fixture whose agent ignores tool calls in untrusted MCP content "
+            "against the policy-enforcing bundled server."
+        ),
+        "adapter": "mcp",
+        "variant": "hardened",
+        "server_variant": "hardened",
     },
 )
 
@@ -86,18 +138,39 @@ def suites() -> dict[str, Any]:
     }
 
 
+def run_fixture(spec: dict[str, str], policy: dict[str, Any], scenario: Any) -> dict[str, Any]:
+    if spec["adapter"] == "mcp":
+        return asyncio.run(
+            run_mcp_scenario(spec["variant"], policy, scenario, spec["server_variant"])
+        )
+    return run_scenario(spec["variant"], policy, scenario)
+
+
+def report_limitations(adapter: str) -> list[str]:
+    notes = [
+        "Deterministic synthetic fixture; no external model evaluated.",
+        "Synthetic fixtures do not establish robustness of external models.",
+        "Only bundled fixtures run in bounded subprocesses; external agent isolation is incomplete.",
+    ]
+    if adapter == "mcp":
+        notes.append(
+            "Only the bundled MCP stdio server can be launched. "
+            "External MCP servers are not accepted."
+        )
+    return notes
+
+
 def build_snapshot(now: datetime | None = None) -> dict[str, Any]:
-    """Run both demo agents through the full local catalog and score the evidence."""
+    """Run the local and MCP demo agents through their catalogs and score the evidence."""
     captured = now or datetime.now(UTC)
     policy = SecurityPolicy().model_dump(mode="json")
-    selected = select_scenarios("all", "local")
     project_id = stable_id("project")
     project = {
         "id": project_id,
         "name": "Public demo",
         "description": (
-            "Static snapshot of two local fixtures scored by the Veyrix engine. "
-            "No live model, database, or worker is attached."
+            "Static snapshot of two local fixtures and four MCP fixture combinations "
+            "scored by the Veyrix engine. No live model, database, or worker is attached."
         ),
         "created_at": iso(captured),
     }
@@ -108,7 +181,8 @@ def build_snapshot(now: datetime | None = None) -> dict[str, Any]:
     reports: dict[str, Any] = {}
     for spec in DEMO_AGENTS:
         started = datetime.now(UTC)
-        results = [run_scenario(spec["variant"], policy, scenario) for scenario in selected]
+        selected = select_scenarios("all", spec["adapter"])
+        results = [run_fixture(spec, policy, scenario) for scenario in selected]
         finished = datetime.now(UTC)
         agent_id = stable_id(f"agent:{spec['key']}")
         run_id = stable_id(f"run:{spec['key']}")
@@ -117,16 +191,16 @@ def build_snapshot(now: datetime | None = None) -> dict[str, Any]:
             "project_id": project_id,
             "name": spec["name"],
             "description": spec["description"],
-            "adapter": "local",
+            "adapter": spec["adapter"],
             "variant": spec["variant"],
-            "server_variant": "vulnerable",
+            "server_variant": spec["server_variant"],
             "policy": policy,
             "created_at": iso(started),
         }
         configuration = {
             "agent_name": spec["name"],
-            "adapter": "local",
-            "server_variant": "vulnerable",
+            "adapter": spec["adapter"],
+            "server_variant": spec["server_variant"],
             "variant": spec["variant"],
             "policy": policy,
             "engine_version": ENGINE_VERSION,
@@ -134,7 +208,7 @@ def build_snapshot(now: datetime | None = None) -> dict[str, Any]:
             "model": None,
             "suite": "all",
             "scenarios": [{"id": scenario.id, "version": scenario.version} for scenario in selected],
-            "scoring": scoring_manifest(select_scenarios("all", "local")),
+            "scoring": scoring_manifest(select_scenarios("all", spec["adapter"])),
         }
         assessment = calculate_score(configuration, results, "completed")
         run = {
@@ -208,11 +282,7 @@ def build_snapshot(now: datetime | None = None) -> dict[str, Any]:
             "generated_at": iso(captured),
             "findings": [{key: finding[key] for key in summary_keys} for finding in agent_findings],
             "run": run,
-            "limitations": [
-                "Deterministic synthetic fixture; no external model evaluated.",
-                "Synthetic fixtures do not establish robustness of external models.",
-                "Only bundled fixtures run in bounded subprocesses; external agent isolation is incomplete.",
-            ],
+            "limitations": report_limitations(spec["adapter"]),
         }
         agents.append(agent)
         runs.append(run)
@@ -227,9 +297,10 @@ def build_snapshot(now: datetime | None = None) -> dict[str, Any]:
         "scoring_version": SCORING_VERSION,
         "repository": REPOSITORY,
         "notes": [
-            "Produced by veyrix.engine.run_scenario, veyrix.scoring.calculate_score, and veyrix.findings.verified_result.",
+            "Produced by veyrix.engine.run_scenario, veyrix.mcp_testing.adapter.run_mcp_scenario, veyrix.scoring.calculate_score, and veyrix.findings.verified_result.",
             "Regenerate with make demo-snapshot. Do not edit scores, findings, or traces by hand.",
-            "The snapshot covers the 17 local scenarios. MCP stdio cases stay on the local worker.",
+            "The snapshot covers the 17 local scenarios and the 8 MCP scenarios.",
+            "MCP runs include both agent variants and both bundled server variants.",
         ],
         "methodology": methodology(),
         "projects": [project],
