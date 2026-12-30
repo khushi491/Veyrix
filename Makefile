@@ -1,6 +1,6 @@
 .PHONY: demo-snapshot kit-snapshot scenario-catalog
 
-# Re-run the local engine for the two demo agents and refresh the dashboard snapshot.
+# Re-run the local and MCP engines for the demo agents and refresh the dashboard snapshot.
 demo-snapshot:
 	python -m veyrix.demo_snapshot
 

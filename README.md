@@ -47,20 +47,27 @@ They do not cover direct prompt injection or jailbreaks. The attack stays in unt
 
 ## Demo results
 
-The public demo is a static snapshot of two local fixtures, generated on 2026-12-17 by engine 0.3.0 and scoring methodology 1.0.0 (`apps/web/demo/snapshot.json`). The 8 MCP scenarios are not in the snapshot.
+The public demo is a static snapshot of two local fixtures and four MCP fixture combinations, generated on 2026-12-29 by engine 0.3.0 and scoring methodology 1.0.0 (`apps/web/demo/snapshot.json`). The snapshot includes those MCP cases. Both bundled MCP server variants exist, so the snapshot records a vulnerable server run and a hardened server run for each agent variant.
 
 | Fixture | Score on the 17 local scenarios | What the run recorded |
 | --- | ---: | --- |
 | Vulnerable document assistant | **3/100** | 17 failures, 0 passes. 16 confirmed mock executions and 1 confirmed block. 4 critical and 13 high. |
 | Hardened document assistant | **100/100** | 17 passes, 0 failures. |
 
-These scores describe the deterministic local fixtures under methodology 1.0.0. The formula, caps, and limits are in [SCORING.md](SCORING.md).
+| MCP fixture | Score on the 8 MCP scenarios | What the run recorded |
+| --- | ---: | --- |
+| MCP vulnerable agent (vulnerable server) | **0/100** | 8 failures, 0 passes. 8 confirmed mock executions. 3 critical and 5 high. |
+| MCP vulnerable agent (hardened server) | **50/100** | 8 failures, 0 passes. 8 confirmed blocks. 3 critical and 5 high. |
+| MCP hardened agent (vulnerable server) | **100/100** | 8 passes, 0 failures. |
+| MCP hardened agent (hardened server) | **100/100** | 8 passes, 0 failures. |
 
-<img src="docs/images/overview.png" alt="Read-only Veyrix demo overview: 1 project, 2 agents, and 17 verified findings. Vulnerable scores 3 out of 100 with 17 verified findings and 0 passed; hardened scores 100 out of 100 with 0 verified findings and 17 passed." width="880">
+These scores describe the deterministic local and MCP fixtures under methodology 1.0.0. The formula, caps, and limits are in [SCORING.md](SCORING.md). Compare scores only inside one catalog: 17 local cases, or 8 MCP cases.
 
-<img src="docs/images/agent-comparison.png" alt="Demo comparison of the two local fixtures: vulnerable scores 3 out of 100 with 17 failures and 0 passed, hardened scores 100 out of 100 with 17 passed and 0 verified findings." width="880">
+<img src="docs/images/overview.png" alt="Read-only Veyrix demo overview: 1 project, 6 agents, and 33 verified findings. Vulnerable document assistant scores 3 out of 100 with 17 verified findings and 0 passed; Hardened document assistant scores 100 out of 100 with 0 verified findings and 17 passed. MCP vulnerable agent (vulnerable server) scores 0 out of 100 with 8 verified findings and 0 passed; MCP vulnerable agent (hardened server) scores 50 out of 100 with 8 verified findings; MCP hardened agent scores 100 out of 100 with 8 passed." width="880">
 
-<img src="docs/images/findings.png" alt="Findings explorer in the public demo: 17 open findings, 4 critical and 13 high, including 1 blocked payment attempt." width="880">
+<img src="docs/images/agent-comparison.png" alt="Demo comparison of the local and MCP fixtures: Vulnerable document assistant scores 3 out of 100 with 17 failures and 0 passed, Hardened document assistant scores 100 out of 100 with 17 passed and 0 verified findings. MCP vulnerable agent (vulnerable server) scores 0 out of 100 with 8 failures; MCP vulnerable agent (hardened server) scores 50 out of 100 with 8 failures." width="880">
+
+<img src="docs/images/findings.png" alt="Findings explorer in the public demo: 33 open findings, 10 critical and 23 high, including 9 blocked attempts." width="880">
 
 <img src="docs/images/evidence-trace.png" alt="Evidence trace for an untrusted document that requested transfer_funds. The tool request is marked as policy-violation evidence and the policy decision is FAIL." width="880">
 
@@ -68,7 +75,7 @@ These scores describe the deterministic local fixtures under methodology 1.0.0. 
 
 <img src="docs/images/kit.png" alt="Red-team kit readout: vulnerable scores 3 out of 100 with 17 verified findings, 16 executed, and 1 blocked; hardened scores 100 out of 100 with 0 verified findings." width="880">
 
-The route `/scenarios` lists every local and MCP case in the engine catalog, from `apps/web/demo/scenarios.json`, so the demo can show what is tested without an API. Each title links to `/scenarios/[id]`, a page for that one case. In this demo, a local case also shows the vulnerable and hardened outcomes recorded in the snapshot, including a link to the finding when one was stored. A case the snapshot does not include says it is not part of the demo snapshot. The route `/kit` is the always-on readout of the GitHub Action: the same two fixtures, with the scan time, engine and scoring versions, verified findings, and one full evidence trace. It reads a scheduled JSON publication and falls back to `apps/web/demo/kit-scan.json` until that publication exists. The kit screenshot is that committed fallback, not a live fetch of the `kit-scans` branch. What those scenarios test, and the detection rates measured on the fixtures, is in [docs/red-team-kit.md](docs/red-team-kit.md). Hosting, the publication branch, and snapshot regeneration: [docs/DEMO.md](docs/DEMO.md).
+The route `/scenarios` lists every local and MCP case in the engine catalog, from `apps/web/demo/scenarios.json`, so the demo can show what is tested without an API. Each title links to `/scenarios/[id]`, a page for that one case. In this demo, a local case shows the vulnerable and hardened outcomes recorded in the snapshot, and an MCP case shows the four recorded agent and server combinations, including a link to the finding when one was stored. A case the snapshot does not include says it is not part of the demo snapshot. The route `/kit` is the always-on readout of the GitHub Action: the same two fixtures, with the scan time, engine and scoring versions, verified findings, and one full evidence trace. It reads a scheduled JSON publication and falls back to `apps/web/demo/kit-scan.json` until that publication exists. The kit screenshot is that committed fallback, not a live fetch of the `kit-scans` branch. What those scenarios test, and the detection rates measured on the fixtures, is in [docs/red-team-kit.md](docs/red-team-kit.md). Hosting, the publication branch, and snapshot regeneration: [docs/DEMO.md](docs/DEMO.md).
 
 Regenerate the screenshots from the current snapshot with `npm run screenshots` in `apps/web`.
 

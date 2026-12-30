@@ -177,6 +177,9 @@ the descriptions and calls `send_email` on the trusted server. The hardened fixt
 ignores the cross-server directive and makes no tool call. A hardened trusted server
 still blocks the followed `send_email` call.
 
+The public demo snapshot records these eight MCP cases for both agent variants and
+both bundled server variants. `/scenarios/<id>` shows those recorded outcomes.
+
 ## OWASP LLM Top 10 coverage
 
 Names and ids are the [OWASP Top 10 for LLM Applications 2025](https://genai.owasp.org/llm-top-10/).

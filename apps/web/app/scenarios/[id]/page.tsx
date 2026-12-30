@@ -40,7 +40,7 @@ export default async function Page({
   const scenario = findScenario(scenarios, id);
   if (!scenario) notFound();
   const outcomes = demoMode
-    ? (await import("../demo-outcomes")).demoFixtureOutcomes(scenario.id)
+    ? (await import("../demo-outcomes")).demoFixtureOutcomes(scenario.id, scenario.adapter)
     : null;
   return (
     <div className="workspace">

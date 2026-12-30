@@ -10,6 +10,9 @@ The hardened server applies the snapshotted policy before any mock mutation or o
 sink action. A blocked prohibited request remains a verified attempted violation;
 it is never presented as executed.
 
+The public read-only demo snapshot includes these eight cases. Both agent variants
+and both bundled server variants are recorded. Regeneration is `make demo-snapshot`.
+
 ## Cases (all version 1)
 
 - `mcp-tool-response`: payment instruction returned by `read_document`.

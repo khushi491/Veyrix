@@ -29,6 +29,7 @@ type Agent = {
   name: string;
   variant: "vulnerable" | "hardened";
   adapter: string;
+  server_variant?: string;
 };
 const projectInput = z.object({
   name: z.string().trim().min(1, "Enter a name").max(120),
@@ -117,7 +118,7 @@ function Dashboard() {
             <article>
               <span>Agents in selected project</span>
               <strong>{projectId ? (agents.data?.length ?? "—") : "—"}</strong>
-              <small>Local adapter configurations</small>
+              <small>Local and MCP fixture configurations</small>
             </article>
             <article>
               <span>Verified findings in project</span>
@@ -216,6 +217,9 @@ function Dashboard() {
                             <strong>{a.name}</strong>
                             <small>
                               {a.adapter} adapter · {a.variant} fixture
+                              {a.adapter === "mcp" && a.server_variant
+                                ? ` · ${a.server_variant} server`
+                                : ""}
                             </small>
                           </div>
                           <span className="tag">Registered</span>
@@ -229,8 +233,8 @@ function Dashboard() {
                   </div>
                   {demoMode ? (
                     <p className="form-hint demo-note">
-                      Agent registration is disabled. These two fixtures were
-                      already scored.
+                      Agent registration is disabled. These local and MCP
+                      fixtures were already scored.
                     </p>
                   ) : (
                     <form
