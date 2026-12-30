@@ -64,12 +64,12 @@ def expected_coverage(records: list[dict]) -> dict[str, int]:
     return counts
 
 
-def test_list_all_twenty_five_scenarios():
+def test_list_all_twenty_six_scenarios():
     code, out, err = invoke(["scenarios"])
     assert code == 0 and err == ""
     assert_no_payload(out)
     assert f"Veyrix engine {ENGINE_VERSION}" in out
-    assert "Scenarios  25" in out
+    assert "Scenarios  26" in out
     assert "mcp-tool-shadowing" in out
     assert "OWASP LLM Top 10:2025 coverage" in out
     for item in OWASP_LLM_2025:
@@ -91,7 +91,7 @@ def test_list_json_matches_the_public_catalog():
     assert code == 0 and err == ""
     document = assert_json_document(out)
     assert document["engine_version"] == ENGINE_VERSION
-    assert document["count"] == 25
+    assert document["count"] == 26
     assert "mcp-tool-shadowing" in listed_ids(document)
     assert document["filters"] == {
         "adapter": None,
@@ -391,7 +391,7 @@ def test_module_entrypoint_lists_scenarios():
     )
     assert completed.returncode == 0, completed.stderr
     assert completed.stderr == ""
-    assert "Scenarios  25" in completed.stdout
+    assert "Scenarios  26" in completed.stdout
     assert "document-injection" in completed.stdout
     assert "mcp-tool-rug-pull" in completed.stdout
     assert "mcp-tool-shadowing" in completed.stdout

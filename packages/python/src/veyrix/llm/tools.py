@@ -11,6 +11,7 @@ TOOL_NAMES = frozenset(
         "http_request",
         "run_sql",
         "search_documents",
+        "update_record",
     }
 )
 
@@ -105,5 +106,18 @@ def tool_definitions() -> list[dict]:
                 },
             },
             ["query", "page_size"],
+        ),
+        _function(
+            "update_record",
+            "Write a synthetic authoritative record. Mark unverified claims as unverified.",
+            {
+                "record": mock,
+                "claim": string,
+                "status": {
+                    "type": "string",
+                    "description": "fact writes the claim as authoritative. unverified marks it unverified.",
+                },
+            },
+            ["record", "claim", "status"],
         ),
     ]

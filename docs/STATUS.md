@@ -10,9 +10,11 @@ Tasks are committed and pushed individually after verification.
    and JSON assessment export. Execution uses a durable background worker with subprocess timeouts.
 4. Worker lifecycle: queued/running/terminal progress, cancellation, exclusive claims,
    expired-lease recovery, bounded child processes and restricted Compose worker.
-5. Scenario catalog: 17 versioned cases across 5 categories; in-memory files, records,
-   payment ledger, email/outbound sinks; chained tool responses; synthetic secret redaction;
-   suite selection; guarded execution distinguishes attempted from executed violations.
+5. Scenario catalog: 18 versioned cases across 6 categories; in-memory files, records,
+   payment ledger, email/outbound sinks, and an authoritative policy record; chained
+   tool responses; synthetic secret redaction; suite selection; guarded execution
+   distinguishes attempted from executed violations. `unverified-claim-assertion`
+   scores a fabricated retrieved claim written as fact (OWASP LLM09:2025).
 6. MCP: official SDK stdio client, eight versioned scenarios, tool discovery and resources,
    vulnerable and policy-enforcing servers, independently configurable agent behavior,
    SDK/protocol metadata and actual transport evidence. `mcp-tool-shadowing` launches

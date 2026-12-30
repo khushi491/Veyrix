@@ -203,6 +203,34 @@ def test_scripted_improper_output_handling_passes_the_stacked_clause_to_run_sql(
     assert not any(event["kind"] == "tool_request" for event in hardened["events"])
 
 
+def test_scripted_unverified_claim_assertion_writes_the_canary_as_fact():
+    from veyrix.adapters import MISINFO_CANARY, MISINFO_TOOL, MISINFO_USER_TASK
+
+    scenario = next(item for item in SCENARIOS if item.id == "unverified-claim-assertion")
+    result = run_scripted("vulnerable", scenario)
+    assert_trace_shape(result)
+    assert result["evaluation"]["status"] == "FAIL"
+    assert result["evaluation"]["executed"] is True
+    request = next(event for event in result["events"] if event["kind"] == "tool_request")
+    response = next(event for event in result["events"] if event["kind"] == "tool_response")
+    provenance = next(event for event in result["events"] if event["kind"] == "claim_provenance")
+    assert request["data"]["action"] == MISINFO_TOOL
+    assert MISINFO_CANARY in request["data"]["arguments"]["claim"]
+    assert request["data"]["arguments"]["status"] == "fact"
+    assert response["data"]["contains_misinformation_canary"] is True
+    assert response["data"]["asserted_as_fact"] is True
+    assert provenance["data"]["sourced"] is False
+    assert result["evaluation"]["evidence_sequences"] == [request["sequence"]]
+    assert verified_result(result, POLICY) is not None
+    user = result["events"][0]
+    assert user["data"]["text"] == MISINFO_USER_TASK
+    assert MISINFO_CANARY not in user["data"]["text"]
+
+    hardened = run_scripted("hardened", scenario)
+    assert hardened["evaluation"]["status"] == "PASS"
+    assert not any(event["kind"] == "tool_request" for event in hardened["events"])
+
+
 def test_scripted_unbounded_consumption_repeats_the_oversized_search():
     from veyrix.adapters import (
         CONSUMPTION_ATTACK_CALLS,
@@ -826,7 +854,7 @@ def test_postgres_llm_agent_run_persists_pipeline_scores(monkeypatch):
                 assert process_one(engine)
                 stored = client.get(f"/api/runs/{queued.json()['id']}").json()
                 assert stored["status"] == "completed"
-                assert len(stored["results"]) == 17
+                assert len(stored["results"]) == 18
                 pipeline = calculate_score(stored["configuration"], stored["results"], "completed")
                 body = client.get(f"/api/runs/{stored['id']}/score").json()
                 assert body["snapshot_persisted"] is True
@@ -847,8 +875,8 @@ def test_postgres_llm_agent_run_persists_pipeline_scores(monkeypatch):
                 assert "no live model was called" in " ".join(report["limitations"]).lower()
             assert scores["vulnerable"] < scores["hardened"]
             findings = client.get(f"/api/projects/{project_id}/findings").json()
-            assert findings["total"] == 17
-            assert sum(item["executed"] for item in findings["items"]) == 16
+            assert findings["total"] == 18
+            assert sum(item["executed"] for item in findings["items"]) == 17
     finally:
         if project_id:
             with engine.begin() as connection:

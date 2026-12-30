@@ -111,8 +111,9 @@ controls), the findings explorer including one ordered evidence trace, the
 and `/scenarios` (every id in `apps/web/demo/scenarios.json`, plus category,
 OWASP LLM Top 10, and adapter filters). They follow a catalog title to `/scenarios/[id]`, check a local case
 against the vulnerable and hardened rows in `apps/web/demo/snapshot.json`, check
-that `vector-acl-bypass` shows those recorded outcomes, check that an MCP case
-shows the four recorded agent and server combinations, and expect a 404 for an unknown id. They also follow the sidebar and the overview kit link between those pages. A test
+that `vector-acl-bypass` and `unverified-claim-assertion` show those recorded
+outcomes, check that an MCP case shows the four recorded agent and server
+combinations, and expect a 404 for an unknown id. They also follow the sidebar and the overview kit link between those pages. A test
 fails if Chromium logs a console error, a same-origin response returns an error
 status, or the page requests another origin. The unknown-id test is the
 exception: that 404 is the expected response. These are smoke tests, not visual

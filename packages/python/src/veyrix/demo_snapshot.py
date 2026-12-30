@@ -299,7 +299,7 @@ def build_snapshot(now: datetime | None = None) -> dict[str, Any]:
         "notes": [
             "Produced by veyrix.engine.run_scenario, veyrix.mcp_testing.adapter.run_mcp_scenario, veyrix.scoring.calculate_score, and veyrix.findings.verified_result.",
             "Regenerate with make demo-snapshot. Do not edit scores, findings, or traces by hand.",
-            "The snapshot covers the 17 local scenarios and the 8 MCP scenarios.",
+            "The snapshot covers the 18 local scenarios and the 8 MCP scenarios.",
             "MCP runs include both agent variants and both bundled server variants.",
         ],
         "methodology": methodology(),

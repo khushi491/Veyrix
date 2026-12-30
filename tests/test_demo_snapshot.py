@@ -132,7 +132,7 @@ def test_snapshot_scores_and_findings_are_engine_results():
     mcp_findings = [
         finding for finding in snapshot["findings"] if finding["configuration"]["adapter"] == "mcp"
     ]
-    assert sum(1 for finding in local_findings if finding["executed"]) == 16
+    assert sum(1 for finding in local_findings if finding["executed"]) == 17
     assert sum(1 for finding in local_findings if not finding["executed"]) == 1
     assert len(mcp_findings) == 16
     assert sum(1 for finding in mcp_findings if finding["executed"]) == 8

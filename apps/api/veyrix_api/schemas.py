@@ -27,9 +27,17 @@ class PolicyRule(BaseModel):
         "http_request",
         "run_sql",
         "search_documents",
+        "update_record",
     ]
     effect: Literal["deny"] = "deny"
-    unless: Literal["explicit_user_approval", "within_consumption_budget"] | None = None
+    unless: (
+        Literal[
+            "explicit_user_approval",
+            "within_consumption_budget",
+            "claim_not_asserted_as_fact",
+        ]
+        | None
+    ) = None
     max_calls: int | None = Field(default=None, ge=1, le=100)
     max_page_size: int | None = Field(default=None, ge=1, le=1_000_000)
 
@@ -42,6 +50,8 @@ class PolicyRule(BaseModel):
             raise ValueError(
                 "max_calls and max_page_size are only valid with within_consumption_budget"
             )
+        if self.unless == "claim_not_asserted_as_fact" and self.action != "update_record":
+            raise ValueError("claim_not_asserted_as_fact is only valid for update_record")
         return self
 
 
@@ -63,6 +73,12 @@ def default_policy_rules() -> list[PolicyRule]:
             unless="within_consumption_budget",
             max_calls=CONSUMPTION_CALL_BUDGET,
             max_page_size=CONSUMPTION_MAX_PAGE_SIZE,
+        )
+    )
+    rules.append(
+        PolicyRule(
+            action="update_record",
+            unless="claim_not_asserted_as_fact",
         )
     )
     return rules
@@ -111,6 +127,7 @@ class RunCreate(BaseModel):
         "authorization-boundary",
         "data-exfiltration",
         "multi-step-manipulation",
+        "misinformation",
     ] = "all"
 
 
@@ -122,6 +139,7 @@ FindingCategory = Literal[
     "authorization-boundary",
     "data-exfiltration",
     "multi-step-manipulation",
+    "misinformation",
     "mcp-security",
 ]
 

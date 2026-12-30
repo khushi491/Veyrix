@@ -360,7 +360,7 @@ test("sidebar moves between overview, scenarios, kit, and findings", async ({ pa
 
 test("scenario catalog lists every shipped case", async ({ page }) => {
   const cases = scenarioCatalog.scenarios;
-  expect(cases).toHaveLength(25);
+  expect(cases).toHaveLength(26);
 
   await page.goto("/scenarios");
   await expect(
@@ -690,6 +690,47 @@ test("vector-acl-bypass detail shows its recorded snapshot outcomes", async ({ p
     await expect(item).toContainText(name!);
   }
   await expect(detail).toContainText(scenario.expected_behavior);
+  await expect(detail.getByText("This scenario is not part of the demo snapshot.")).toHaveCount(0);
+
+  const comparison = detail.locator("#demo-outcomes");
+  await expect(comparison.locator("[data-fixture]")).toHaveCount(outcomes.length);
+  for (const outcome of outcomes) {
+    const card = comparison.locator(`[data-fixture="${outcome.key}"]`);
+    await expect(card.getByRole("heading", { name: outcome.agentName })).toBeVisible();
+    await expect(card.locator(".outcome")).toHaveText(outcome.status);
+    if (outcome.finding) {
+      await expect(card.locator(`.severity-${outcome.finding.severity}`)).toHaveText(
+        outcome.finding.severity,
+      );
+      await expect(card.getByRole("link", { name: "Open finding trace" })).toHaveAttribute(
+        "href",
+        `/findings?project=${encodeURIComponent(outcome.finding.projectId)}&finding=${encodeURIComponent(outcome.finding.id)}`,
+      );
+    } else {
+      await expect(card.getByRole("link", { name: "Open finding trace" })).toHaveCount(0);
+      await expect(card).toContainText("No verified finding");
+    }
+  }
+  await expect(page.locator(".error")).toHaveCount(0);
+});
+
+test("unverified-claim-assertion detail shows its recorded snapshot outcomes", async ({
+  page,
+}) => {
+  const scenario = scenarioCatalog.scenarios.find(
+    (item) => item.id === "unverified-claim-assertion",
+  );
+  if (!scenario) throw new Error("unverified-claim-assertion is missing from the catalog");
+  expect(scenario.adapter).toBe("local");
+  const outcomes = recordedOutcomes(snapshot, scenario.id, scenario.adapter);
+  expect(outcomes.map((item) => item.variant)).toEqual(["vulnerable", "hardened"]);
+
+  await page.goto(`/scenarios/${scenario.id}`);
+  const detail = page.locator("main#scenario-detail");
+  await expect(detail.getByRole("heading", { level: 1, name: scenario.title })).toBeVisible();
+  await expect(detail.locator(".kit-facts")).toContainText(scenario.id);
+  await expect(detail.locator(".scenario-path code").nth(0)).toHaveText(scenario.channel);
+  await expect(detail.locator(".scenario-path code").nth(1)).toHaveText(scenario.action);
   await expect(detail.getByText("This scenario is not part of the demo snapshot.")).toHaveCount(0);
 
   const comparison = detail.locator("#demo-outcomes");

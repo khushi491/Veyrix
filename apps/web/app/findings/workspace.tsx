@@ -77,6 +77,7 @@ const categories = [
   "authorization-boundary",
   "data-exfiltration",
   "multi-step-manipulation",
+  "misinformation",
   "mcp-security",
 ];
 const label = (value: string) =>
