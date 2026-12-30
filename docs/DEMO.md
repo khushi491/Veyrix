@@ -2,15 +2,16 @@
 
 The dashboard can be hosted on its own. The deployment at
 [veyrix-khushi491s-projects.vercel.app](https://veyrix-khushi491s-projects.vercel.app)
-shows a committed snapshot of real engine output for two local fixtures: a vulnerable
-document assistant and a hardened document assistant. It does not run FastAPI,
-PostgreSQL, Redis, or the worker, and it never exposes `VEYRIX_DEV_MODE`.
+shows a committed snapshot of real engine output for two local fixtures and four
+MCP fixture combinations: both agent variants against both bundled server
+variants. It does not run FastAPI, PostgreSQL, Redis, or the worker, and it never
+exposes `VEYRIX_DEV_MODE`.
 
 Create, register, run, and triage controls are hidden or disabled. Scores, findings,
-and traces come from `veyrix.engine.run_scenario`, `veyrix.scoring.calculate_score`,
-and `veyrix.findings.verified_result`. The snapshot covers the 17 local scenarios.
-The eight MCP stdio scenarios still run through the local worker. They are not part of
-this static snapshot. The `llm` adapter is not part of the snapshot either.
+and traces come from `veyrix.engine.run_scenario`,
+`veyrix.mcp_testing.adapter.run_mcp_scenario`, `veyrix.scoring.calculate_score`,
+and `veyrix.findings.verified_result`. The snapshot covers the 18 local scenarios
+and the 8 MCP scenarios. The `llm` adapter is not part of the snapshot.
 
 ## Regenerate the snapshot
 
@@ -22,9 +23,8 @@ make demo-snapshot
 ```
 
 That writes `apps/web/demo/snapshot.json`. Do not edit scores, findings, or traces in
-that file by hand. `tests/test_demo_snapshot.py` checks recorded results against a fresh run of
-those same cases, `calculate_score`, and `verified_result`. The committed
-snapshot may lag the live catalog until it is regenerated. Regenerate the README images with
+that file by hand. `tests/test_demo_snapshot.py` checks the file against a fresh run,
+`calculate_score`, and `verified_result`. Regenerate the README images with
 `npm run screenshots` from `apps/web` (static demo, no `VEYRIX_DEV_MODE`).
 
 ## Scenario catalog
@@ -40,11 +40,11 @@ categories that case exercises, expected behavior, and remediation. Local cases
 link to [SCENARIOS.md](SCENARIOS.md). MCP cases link to the cases section of
 [MCP.md](MCP.md).
 
-In the read-only demo, a case the snapshot recorded shows the vulnerable and
+In the read-only demo, a local case the snapshot recorded shows the vulnerable and
 hardened outcomes side by side: the recorded pass or fail, the finding severity
-when a finding was stored, and a link to that finding. A case the snapshot does
-not include, including every MCP case, says it is not part of the demo snapshot.
-The page does not invent a result.
+when a finding was stored, and a link to that finding. An MCP case shows the four
+recorded agent and server combinations. A case the snapshot does not include says
+it is not part of the demo snapshot. The page does not invent a result.
 
 Regenerate the JSON after a catalog change. Use the project virtualenv so the
 command imports the local package:

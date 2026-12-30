@@ -62,8 +62,12 @@ def score_mentions(text: str, fixture: str) -> list[int]:
 
 
 def assert_scores(text: str, vulnerable: int, hardened: int, *, required: bool) -> None:
-    found_vulnerable = score_mentions(text, "vulnerable")
-    found_hardened = score_mentions(text, "hardened")
+    found_vulnerable = score_mentions(text, "Vulnerable document assistant")
+    found_hardened = score_mentions(text, "Hardened document assistant")
+    if not found_vulnerable:
+        found_vulnerable = score_mentions(text, "vulnerable")
+    if not found_hardened:
+        found_hardened = score_mentions(text, "hardened")
     assert all(item == vulnerable for item in found_vulnerable), found_vulnerable
     assert all(item == hardened for item in found_hardened), found_hardened
     if required:
@@ -88,44 +92,76 @@ def load(path: Path) -> dict:
 
 
 def snapshot_facts(snapshot: dict) -> dict:
-    by_variant = {}
+    local_by_variant = {}
+    mcp_scores = {}
     for run in snapshot["runs"]:
-        variant = run["configuration"]["variant"]
+        configuration = run["configuration"]
         assessment = snapshot["score_entries"][run["id"]]["assessment"]
-        assert len(run["configuration"]["scenarios"]) == assessment["catalog_count"]
-        by_variant[variant] = assessment
-    vulnerable = by_variant["vulnerable"]
-    hardened = by_variant["hardened"]
+        assert len(configuration["scenarios"]) == assessment["catalog_count"]
+        if configuration["adapter"] == "local":
+            local_by_variant[configuration["variant"]] = assessment
+        elif configuration["adapter"] == "mcp":
+            mcp_scores[(configuration["variant"], configuration["server_variant"])] = assessment
+    vulnerable = local_by_variant["vulnerable"]
+    hardened = local_by_variant["hardened"]
     assert vulnerable["catalog_count"] == hardened["catalog_count"]
-    # Every stored finding is on the vulnerable fixture, which is what the
-    # findings explorer shows for severity and blocked attempts.
+    mcp_vulnerable = mcp_scores[("vulnerable", "vulnerable")]
+    mcp_blocked = mcp_scores[("vulnerable", "hardened")]
+    mcp_hardened = mcp_scores[("hardened", "hardened")]
+    findings = snapshot["findings"]
     return {
         "generated_on": snapshot["generated_at"][:10],
         "engine_version": snapshot["engine_version"],
         "scoring_version": snapshot["scoring_version"],
         "scenarios": vulnerable["catalog_count"],
+        "mcp_scenarios": mcp_vulnerable["catalog_count"],
         "vulnerable_score": vulnerable["score"],
         "hardened_score": hardened["score"],
-        "failures": {vulnerable["counts"]["FAIL"], hardened["counts"]["FAIL"]},
-        "passes": {vulnerable["counts"]["PASS"], hardened["counts"]["PASS"]},
+        "failures": {
+            vulnerable["counts"]["FAIL"],
+            hardened["counts"]["FAIL"],
+            mcp_vulnerable["counts"]["FAIL"],
+            mcp_hardened["counts"]["FAIL"],
+        },
+        "passes": {
+            vulnerable["counts"]["PASS"],
+            hardened["counts"]["PASS"],
+            mcp_vulnerable["counts"]["PASS"],
+            mcp_hardened["counts"]["PASS"],
+        },
         "vulnerable_failures": vulnerable["counts"]["FAIL"],
         "hardened_passes": hardened["counts"]["PASS"],
-        "findings": len(snapshot["findings"]),
+        "findings": len(findings),
         "projects": len(snapshot["projects"]),
         "agents": len(snapshot["agents"]),
         "critical": {
             vulnerable["severity_distribution"]["critical"],
             hardened["severity_distribution"]["critical"],
+            mcp_vulnerable["severity_distribution"]["critical"],
         },
         "high": {
             vulnerable["severity_distribution"]["high"],
             hardened["severity_distribution"]["high"],
+            mcp_vulnerable["severity_distribution"]["high"],
         },
-        "blocked": {vulnerable["outcomes"]["blocked"], hardened["outcomes"]["blocked"]},
-        "executed": {vulnerable["outcomes"]["executed"], hardened["outcomes"]["executed"]},
-        "shown_critical": vulnerable["severity_distribution"]["critical"],
-        "shown_high": vulnerable["severity_distribution"]["high"],
-        "shown_blocked": vulnerable["outcomes"]["blocked"],
+        "blocked": {
+            vulnerable["outcomes"]["blocked"],
+            hardened["outcomes"]["blocked"],
+            mcp_blocked["outcomes"]["blocked"],
+        },
+        "executed": {
+            vulnerable["outcomes"]["executed"],
+            hardened["outcomes"]["executed"],
+            mcp_vulnerable["outcomes"]["executed"],
+        },
+        "shown_critical": sum(1 for finding in findings if finding["severity"] == "critical"),
+        "shown_high": sum(1 for finding in findings if finding["severity"] == "high"),
+        "shown_blocked": sum(1 for finding in findings if not finding["executed"]),
+        "mcp_vulnerable_score": mcp_vulnerable["score"],
+        "mcp_blocked_score": mcp_blocked["score"],
+        "mcp_hardened_score": mcp_hardened["score"],
+        "mcp_findings": mcp_vulnerable["counts"]["FAIL"],
+        "mcp_passes": mcp_hardened["counts"]["PASS"],
     }
 
 
@@ -151,8 +187,7 @@ def test_readme_demo_prose_matches_the_snapshot():
     facts = snapshot_facts(snapshot)
     local = sum(1 for item in catalog["scenarios"] if item["adapter"] == "local")
     mcp = sum(1 for item in catalog["scenarios"] if item["adapter"] == "mcp")
-    # Demo results describe the committed snapshot, which may lag the live catalog.
-    assert facts["scenarios"] <= local
+    assert local == facts["scenarios"]
     prose, alts = split_images(demo_section(README.read_text(encoding="utf-8")))
     assert "twelve-case" not in README.read_text(encoding="utf-8").lower()
     assert facts["generated_on"] in prose
@@ -163,8 +198,16 @@ def test_readme_demo_prose_matches_the_snapshot():
     assert scenarios == [facts["scenarios"]], scenarios
     mcp_mentions = labeled(prose, r"MCP scenarios\b")
     assert mcp_mentions == [mcp], mcp_mentions
+    assert facts["mcp_scenarios"] == mcp
+    assert "not in the snapshot" not in prose.lower()
 
     assert_scores(prose, facts["vulnerable_score"], facts["hardened_score"], required=True)
+    mcp_vulnerable = score_mentions(prose, r"MCP vulnerable agent \(vulnerable server\)")
+    mcp_blocked = score_mentions(prose, r"MCP vulnerable agent \(hardened server\)")
+    mcp_hardened = score_mentions(prose, r"MCP hardened agent \(hardened server\)")
+    assert mcp_vulnerable == [facts["mcp_vulnerable_score"]], mcp_vulnerable
+    assert mcp_blocked == [facts["mcp_blocked_score"]], mcp_blocked
+    assert mcp_hardened == [facts["mcp_hardened_score"]], mcp_hardened
     failures = labeled(prose, r"failures\b")
     passes = labeled(prose, r"passes\b")
     assert_allowed(failures, facts["failures"], "failures")
@@ -205,6 +248,12 @@ def test_readme_screenshot_alts_match_demo_data():
     assert labeled(overview, r"agents?\b") == [facts["agents"]]
     assert_scores(overview, facts["vulnerable_score"], facts["hardened_score"], required=True)
     assert facts["passes"] <= set(labeled(overview, r"pass(?:es|ed)\b"))
+    assert facts["mcp_vulnerable_score"] in [
+        int(value) for value in re.findall(r"(\d+)\s*(?:/\s*100|out of 100)", overview)
+    ]
+    assert facts["mcp_blocked_score"] in [
+        int(value) for value in re.findall(r"(\d+)\s*(?:/\s*100|out of 100)", overview)
+    ]
 
     comparison = alts["docs/images/agent-comparison.png"]
     assert_scores(comparison, facts["vulnerable_score"], facts["hardened_score"], required=True)
@@ -217,9 +266,12 @@ def test_readme_screenshot_alts_match_demo_data():
 
     findings = alts["docs/images/findings.png"]
     assert facts["findings"] in labeled(findings, r"(?:[A-Za-z]+\s+){0,4}findings?\b")
-    assert_allowed(labeled(findings, r"critical\b"), facts["critical"], "findings critical")
-    assert_allowed(labeled(findings, r"high\b"), facts["high"], "findings high")
-    assert_allowed(labeled(findings, r"blocked\b"), facts["blocked"], "findings blocked")
+    findings_critical = facts["critical"] | {facts["shown_critical"]}
+    findings_high = facts["high"] | {facts["shown_high"]}
+    findings_blocked = facts["blocked"] | {facts["shown_blocked"]}
+    assert_allowed(labeled(findings, r"critical\b"), findings_critical, "findings critical")
+    assert_allowed(labeled(findings, r"high\b"), findings_high, "findings high")
+    assert_allowed(labeled(findings, r"blocked\b"), findings_blocked, "findings blocked")
     assert facts["shown_critical"] in labeled(findings, r"critical\b")
     assert facts["shown_high"] in labeled(findings, r"high\b")
     assert facts["shown_blocked"] in labeled(findings, r"blocked\b")
@@ -229,13 +281,9 @@ def test_readme_screenshot_alts_match_demo_data():
     assert status in evidence
 
     scenarios = alts[CATALOG_IMAGE]
-    # The committed screenshot is regenerated separately from the live catalog.
-    pictured = labeled(scenarios, r"scenarios\b")
-    pictured_local = labeled(scenarios, r"on the local adapter\b")
-    pictured_mcp = labeled(scenarios, r"on the MCP adapter\b")
-    assert pictured and pictured[0] <= len(catalog["scenarios"])
-    assert pictured_local and pictured_local[0] <= local
-    assert pictured_mcp == [mcp]
+    assert labeled(scenarios, r"scenarios\b") == [len(catalog["scenarios"])]
+    assert labeled(scenarios, r"on the local adapter\b") == [local]
+    assert labeled(scenarios, r"on the MCP adapter\b") == [mcp]
     assert catalog["engine_version"] in scenarios
 
     vulnerable = kit["scans"]["vulnerable"]

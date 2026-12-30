@@ -37,11 +37,13 @@ export function ScenarioDetail({
   const owaspNames = new Map(catalog.owasp_llm_top10.map((item) => [item.id, item.name]));
   const docsHref = scenarioDocsHref(scenario);
   const docsLabel = scenario.adapter === "mcp" ? "MCP cases" : "Scenario notes";
-  const recorded = new Set(outcomes?.map((outcome) => outcome.variant) ?? []);
+  const recorded = new Set(outcomes?.map((outcome) => outcome.key) ?? []);
+  const expected =
+    scenario.adapter === "mcp"
+      ? (["vulnerable-vulnerable", "vulnerable-hardened", "hardened-vulnerable", "hardened-hardened"] as const)
+      : (["vulnerable", "hardened"] as const);
   const missing =
-    outcomes === null
-      ? []
-      : (["vulnerable", "hardened"] as const).filter((variant) => !recorded.has(variant));
+    outcomes === null ? [] : expected.filter((key) => !recorded.has(key));
 
   return (
     <>
@@ -179,12 +181,16 @@ export function ScenarioDetail({
                       const href = outcome.finding ? findingHref(outcome.finding) : null;
                       return (
                         <article
-                          key={outcome.variant}
+                          key={outcome.key}
                           className={`scenario-outcome ${outcome.variant}`}
-                          data-fixture={outcome.variant}
+                          data-fixture={outcome.key}
                         >
                           <h3>{outcome.agentName}</h3>
-                          <span className="fixture-label">{outcome.variant} fixture</span>
+                          <span className="fixture-label">
+                            {outcome.adapter === "mcp"
+                              ? `${outcome.variant} agent · ${outcome.serverVariant} server`
+                              : `${outcome.variant} fixture`}
+                          </span>
                           <p>
                             <span className="sr-only">Verdict </span>
                             <span className={outcomeClass(outcome.status)}>{outcome.status}</span>
@@ -211,7 +217,7 @@ export function ScenarioDetail({
                   {missing.length > 0 ? (
                     <p className="kit-callout" role="status">
                       The demo snapshot has no recorded result for the {missing.join(" or ")}{" "}
-                      fixture.
+                      {scenario.adapter === "mcp" ? "MCP combination" : "fixture"}.
                     </p>
                   ) : null}
                 </>
