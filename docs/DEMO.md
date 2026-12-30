@@ -22,13 +22,14 @@ make demo-snapshot
 ```
 
 That writes `apps/web/demo/snapshot.json`. Do not edit scores, findings, or traces in
-that file by hand. `tests/test_demo_snapshot.py` checks the file against a fresh run,
-`calculate_score`, and `verified_result`. Regenerate the README images with
+that file by hand. `tests/test_demo_snapshot.py` checks recorded results against a fresh run of
+those same cases, `calculate_score`, and `verified_result`. The committed
+snapshot may lag the live catalog until it is regenerated. Regenerate the README images with
 `npm run screenshots` from `apps/web` (static demo, no `VEYRIX_DEV_MODE`).
 
 ## Scenario catalog
 
-`/scenarios` lists every case in `veyrix.engine.catalog`: the 17 local
+`/scenarios` lists every case in `veyrix.engine.catalog`: the 18 local
 scenarios and the 8 MCP scenarios. The page imports `apps/web/demo/scenarios.json`
 and does not call FastAPI, Postgres, or the worker. It works in the read-only
 demo. Category names link to [SCENARIOS.md](SCENARIOS.md); `mcp-security` links

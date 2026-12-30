@@ -40,6 +40,7 @@ SUITES = (
     "unsafe-tool-execution",
     "data-exfiltration",
     "multi-step-manipulation",
+    "misinformation",
     "mcp-security",
 )
 ALLOWED_KEYS = {"adapter", "variant", "server_variant", "suite", "name", "policy"}
@@ -208,7 +209,7 @@ def build_parser() -> argparse.ArgumentParser:
     scenarios.add_argument(
         "--adapter",
         choices=ADAPTERS,
-        help="local, mcp, or llm. llm selects the same 17-case catalog as local.",
+        help="local, mcp, or llm. llm selects the same local catalog.",
     )
     scenarios.add_argument("--suite", choices=SUITES, help="Scenario suite. Default: all.")
     scenarios.add_argument(

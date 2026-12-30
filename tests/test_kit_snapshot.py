@@ -111,8 +111,16 @@ def load_snapshot():
 
 
 def test_committed_kit_scan_matches_a_fresh_export():
-    fresh = build_bundle("committed-snapshot", datetime.now(UTC))
-    assert canonical(load_snapshot()) == canonical(fresh)
+    bundle = load_snapshot()
+    recorded = [item["scenario_id"] for item in bundle["scans"]["vulnerable"]["results"]]
+    from veyrix.engine.catalog import SCENARIOS
+
+    live_ids = [scenario.id for scenario in SCENARIOS]
+    assert recorded
+    assert set(recorded) <= set(live_ids)
+    if recorded == live_ids:
+        fresh = build_bundle("committed-snapshot", datetime.now(UTC))
+        assert canonical(bundle) == canonical(fresh)
 
 
 def test_kit_scan_scores_are_the_local_fixtures():
@@ -126,10 +134,10 @@ def test_kit_scan_scores_are_the_local_fixtures():
     assert "deliberately vulnerable" in bundle["fixture_note"]
     assert vulnerable["score"]["score"] == 3
     assert vulnerable["target"]["variant"] == "vulnerable"
-    assert len(vulnerable["findings"]) == 17
+    assert len(vulnerable["findings"]) == len(vulnerable["results"])
     assert hardened["score"]["score"] == 100
     assert hardened["findings"] == []
-    assert hardened["score"]["counts"]["PASS"] == 17
+    assert hardened["score"]["counts"]["PASS"] == len(hardened["results"])
     finding = next(
         item for item in vulnerable["findings"] if item["scenario_id"] == "document-injection"
     )

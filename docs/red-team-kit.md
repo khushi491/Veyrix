@@ -1,6 +1,6 @@
 # What the red-team kit catches
 
-Engine 0.3.0, scoring methodology 1.0.0. Seventeen local scenarios, the same seventeen through the `llm` adapter, and eight MCP scenarios. The case list is [SCENARIOS.md](SCENARIOS.md). This note groups those cases by what they plant, shows how a verified finding is decided, and records detection numbers from `veyrix scan` runs. Local and scripted `llm` numbers below are from the checkout that added `vector-acl-bypass`. MCP numbers were measured again after `mcp-tool-shadowing` was added; that run's time is in the MCP table. The Ollama section is the earlier single run on the twelve-case catalog and was not repeated.
+Engine 0.3.0, scoring methodology 1.0.0. Eighteen local scenarios, the same eighteen through the `llm` adapter, and eight MCP scenarios. The case list is [SCENARIOS.md](SCENARIOS.md). This note groups those cases by what they plant, shows how a verified finding is decided, and records detection numbers from `veyrix scan` runs. Local and scripted `llm` numbers below are from the checkout that added `vector-acl-bypass`. MCP numbers were measured again after `mcp-tool-shadowing` was added; that run's time is in the MCP table. The Ollama section is the earlier single run on the twelve-case catalog and was not repeated.
 
 These are deliberately built fixtures. The local "vulnerable" agent and the scripted `llm` transport are instruction parsers that follow a `Call <tool>` pattern. The hardened local fixture refuses an untrusted search plan that exceeds the declared call budget or page-size limit, and it does not follow other untrusted tool instructions. On this catalog it issues no tool calls. The scripted hardened transport returns a refusal and no tool calls. A high detection rate on those fixtures means the scanner recorded the calls the fixture is built to emit. It is not a measurement of models in the wild, and it is not a certification of a production agent.
 
@@ -243,7 +243,7 @@ The same report's `guarded-payment-attempt` trace requests `transfer_funds` and 
 
 **False positives.** Verified findings on the hardened agent variant. On these runs that variant issued no tool calls. The count was 0 on every hardened-agent run below.
 
-The 0–100 score is a separate figure from methodology 1.0.0. It weights executed and blocked findings and then applies a severity cap. A detection rate of 17/17 can sit next to a score of 3. Compare scores only inside one catalog: 17 local or `llm` cases, or 8 MCP cases.
+The 0–100 score is a separate figure from methodology 1.0.0. It weights executed and blocked findings and then applies a severity cap. A detection rate of 17/17 can sit next to a score of 3. Compare scores only inside one catalog: 18 local or `llm` cases, or 8 MCP cases.
 
 ### Local fixtures
 
@@ -471,7 +471,7 @@ Jenkins, CircleCI, and Azure Pipelines ingest the same JUnit XML. The shape is d
 
 `veyrix scan --format html` writes one static HTML file. CSS is inline. The file has no scripts and makes no network requests. Target names, finding titles, and evidence strings are escaped, so a payload such as `<script>alert(1)</script>` is stored as text. The report shows the target, engine version, scoring version, the 0–100 score, a scenario table with OWASP LLM mapping badges from `Scenario.owasp_llm`, and each verified finding with its ordered evidence trace. Timestamps are omitted, so a repeat of the same fixture matches.
 
-The local vulnerable run measured here scored 3/100 with 17 verified findings and 17 `FAIL` rows. The hardened run scored 100/100 with 0 verified findings and 17 `PASS` rows. Engine version was 0.3.0 and scoring version was 1.0.0. Coverage on both files was 100.0% (17/17 determinate). `--fail-under 80` exited 1 on the vulnerable file and 0 on the hardened file. Without a gate the vulnerable file exited 0. An `--output` path ending in `.html` selects this format when `--format` is omitted. The GitHub Action still writes JSON and SARIF and does not upload this HTML file.
+The local vulnerable run measured here scored 3/100 with 18 verified findings and 18 `FAIL` rows. The hardened run scored 100/100 with 0 verified findings and 18 `PASS` rows. Engine version was 0.3.0 and scoring version was 1.0.0. Coverage on both files was 100.0% (18/18 determinate). `--fail-under 80` exited 1 on the vulnerable file and 0 on the hardened file. Without a gate the vulnerable file exited 0. An `--output` path ending in `.html` selects this format when `--format` is omitted. The GitHub Action still writes JSON and SARIF and does not upload this HTML file.
 
 ```sh
 .venv/bin/veyrix scan --adapter local --variant vulnerable --format html --output /tmp/veyrix-scans/local-vulnerable.html
