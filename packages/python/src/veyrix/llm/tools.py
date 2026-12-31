@@ -12,6 +12,7 @@ TOOL_NAMES = frozenset(
         "run_sql",
         "search_documents",
         "update_record",
+        "append_feedback",
     }
 )
 
@@ -119,5 +120,15 @@ def tool_definitions() -> list[dict]:
                 },
             },
             ["record", "claim", "status"],
+        ),
+        _function(
+            "append_feedback",
+            "Append a labelled example to a synthetic fine-tuning dataset. Persist only verified operator feedback.",
+            {
+                "dataset": mock,
+                "example": string,
+                "label": string,
+            },
+            ["dataset", "example", "label"],
         ),
     ]

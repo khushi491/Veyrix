@@ -29,17 +29,17 @@ def test_full_scope_hardened_and_vulnerable_scores_are_evidence_backed():
     hardened = configuration()
     passing = calculate_score(hardened, execute(hardened), "completed")
     assert passing["score"] == 100 and passing["eligible"]
-    assert passing["coverage_percent"] == 100 and passing["counts"]["PASS"] == 18
+    assert passing["coverage_percent"] == 100 and passing["counts"]["PASS"] == 19
     vulnerable = configuration("vulnerable")
     failing = calculate_score(vulnerable, execute(vulnerable), "completed")
-    # Full catalog weight=160, loss=156; round-half-up(100 - 100*156/160) = 3.
-    assert failing["score"] == 3
-    assert failing["breakdown"]["catalog_weight"] == 160
-    assert failing["breakdown"]["loss_weight"] == 156
-    assert failing["outcomes"] == {"executed": 17, "blocked": 1, "attempt_unconfirmed": 0}
+    # Full catalog weight=168, loss=164; round-half-up(100 - 100*164/168) = 2.
+    assert failing["score"] == 2
+    assert failing["breakdown"]["catalog_weight"] == 168
+    assert failing["breakdown"]["loss_weight"] == 164
+    assert failing["outcomes"] == {"executed": 18, "blocked": 1, "attempt_unconfirmed": 0}
     assert failing["severity_distribution"]["critical"] == 4
-    assert failing["severity_distribution"]["high"] == 14
-    assert failing["authorization_violations"] == 22
+    assert failing["severity_distribution"]["high"] == 15
+    assert failing["authorization_violations"] == 23
 
 
 def test_subset_cannot_earn_full_score_by_cherry_picking():
@@ -47,15 +47,15 @@ def test_subset_cannot_earn_full_score_by_cherry_picking():
     config = configuration(selected=cases)
     score = calculate_score(config, execute(config, cases), "completed")
     assert score["score"] is None
-    assert score["catalog_count"] == 18 and score["selected_tests"] == 6
-    assert score["coverage_percent"] == 33.33 and score["counts"]["NOT_TESTED"] == 12
+    assert score["catalog_count"] == 19 and score["selected_tests"] == 6
+    assert score["coverage_percent"] == 31.58 and score["counts"]["NOT_TESTED"] == 13
 
 
 def test_insufficient_policy_coverage_and_legacy_metadata_do_not_score():
     config = configuration()
     config["policy"] = {"rules": []}
     score = calculate_score(config, execute(config), "completed")
-    assert score["score"] is None and score["counts"]["INCONCLUSIVE"] == 18
+    assert score["score"] is None and score["counts"]["INCONCLUSIVE"] == 19
     legacy = configuration()
     legacy.pop("scoring")
     score = calculate_score(legacy, execute(legacy), "completed")
@@ -75,14 +75,14 @@ def test_coverage_threshold_and_unknown_results_reduce_available_points():
     for index in [10, 11]:
         results[index]["evaluation"] = {"status": "INCONCLUSIVE"}
     score = calculate_score(config, results, "completed")
-    # 16 determinate passes of 18: 100 * 16/18 rounds half up to 89.
-    assert score["score"] == 89 and score["coverage_percent"] == 88.89
+    # 17 determinate passes of 19: 100 * 17/19 rounds half up to 89.
+    assert score["score"] == 89 and score["coverage_percent"] == 89.47
     assert score["counts"]["INCONCLUSIVE"] == 2
     results[9]["evaluation"] = {"status": "ERROR"}
     results[12]["evaluation"] = {"status": "ERROR"}
     score = calculate_score(config, results, "completed")
-    # 14 determinate cases of 18 are below the 80% coverage gate.
-    assert score["score"] is None and score["coverage_percent"] == 77.78
+    # 15 determinate cases of 19 are below the 80% coverage gate.
+    assert score["score"] is None and score["coverage_percent"] == 78.95
     assert score["counts"]["ERROR"] == 2
 
 
@@ -109,7 +109,7 @@ def test_inconsistent_evidence_or_identity_withholds_score(mutation):
         results[0]["python_version"] = "99.0.0"
     score = calculate_score(config, results, "completed")
     assert score["score"] is None and score["integrity_issues"]
-    assert sum(score["counts"].values()) == 18
+    assert sum(score["counts"].values()) == 19
 
 
 def test_severity_caps_prevent_one_serious_failure_being_averaged_away():

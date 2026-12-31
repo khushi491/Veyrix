@@ -174,7 +174,7 @@ describe("filterScenarios", () => {
   it("counts scenarios for each covered OWASP category", () => {
     const counts = owaspScenarioCounts(catalog.scenarios);
     assert.equal(counts.get("LLM01:2025"), catalog.scenarios.length);
-    assert.equal(counts.get("LLM04:2025") ?? 0, 0);
+    assert.equal(counts.get("LLM04:2025") ?? 0, 1);
     assert.equal(counts.get("LLM09:2025") ?? 0, 1);
     assert.ok((counts.get("LLM02:2025") ?? 0) > 0);
   });

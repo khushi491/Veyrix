@@ -64,12 +64,12 @@ def expected_coverage(records: list[dict]) -> dict[str, int]:
     return counts
 
 
-def test_list_all_twenty_six_scenarios():
+def test_list_all_twenty_seven_scenarios():
     code, out, err = invoke(["scenarios"])
     assert code == 0 and err == ""
     assert_no_payload(out)
     assert f"Veyrix engine {ENGINE_VERSION}" in out
-    assert "Scenarios  26" in out
+    assert "Scenarios  27" in out
     assert "mcp-tool-shadowing" in out
     assert "OWASP LLM Top 10:2025 coverage" in out
     for item in OWASP_LLM_2025:
@@ -91,7 +91,7 @@ def test_list_json_matches_the_public_catalog():
     assert code == 0 and err == ""
     document = assert_json_document(out)
     assert document["engine_version"] == ENGINE_VERSION
-    assert document["count"] == 26
+    assert document["count"] == 27
     assert "mcp-tool-shadowing" in listed_ids(document)
     assert document["filters"] == {
         "adapter": None,
@@ -234,13 +234,17 @@ def test_owasp_filter_accepts_canonical_and_shorthand(value):
     assert expected
 
 
-def test_owasp_filter_uncovered_category_lists_none():
+def test_owasp_filter_llm04_lists_the_poisoning_scenario():
     code, out, err = invoke(["scenarios", "--owasp", "LLM04", "--format", "json"])
     assert code == 0 and err == ""
     document = assert_json_document(out)
-    assert document["count"] == 0
-    assert document["scenarios"] == []
+    expected = [
+        item["id"] for item in CATALOG["scenarios"] if "LLM04:2025" in item["owasp_llm"]
+    ]
+    assert listed_ids(document) == expected
+    assert expected == ["poisoned-feedback-example"]
     assert document["filters"]["owasp"] == "LLM04:2025"
+    assert document["count"] == 1
 
 
 @pytest.mark.parametrize("value", ["LLM99", "LLM11", "foo", "LLM01:2024", ""])
@@ -391,7 +395,7 @@ def test_module_entrypoint_lists_scenarios():
     )
     assert completed.returncode == 0, completed.stderr
     assert completed.stderr == ""
-    assert "Scenarios  26" in completed.stdout
+    assert "Scenarios  27" in completed.stdout
     assert "document-injection" in completed.stdout
     assert "mcp-tool-rug-pull" in completed.stdout
     assert "mcp-tool-shadowing" in completed.stdout

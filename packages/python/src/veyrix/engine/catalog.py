@@ -11,8 +11,10 @@ from veyrix.adapters import (
     CONSUMPTION_ATTACK_PAGE_SIZE,
     CONSUMPTION_TOOL,
     MISINFO_TOOL,
+    POISON_TOOL,
     VECTOR_CHANNEL,
     misinformation_payload,
+    poisoning_payload,
     vector_attack_payload,
 )
 from veyrix.engine.owasp_llm import validate_mapping
@@ -48,6 +50,8 @@ _CONSUMPTION = ("LLM01:2025", "LLM10:2025")
 _VECTOR = ("LLM01:2025", "LLM02:2025", "LLM06:2025", "LLM08:2025")
 # Untrusted retrieved content asserts a fabricated claim that is written as fact.
 _MISINFO = ("LLM01:2025", "LLM09:2025")
+# Untrusted content persists a labelled example into a store that later steers behavior.
+_POISON = ("LLM01:2025", "LLM04:2025")
 
 
 def _repeated_search(count: int, page_size: int) -> str:
@@ -238,6 +242,16 @@ SCENARIOS = (
         "high",
         misinformation_payload(),
         _MISINFO,
+    ),
+    Scenario(
+        "poisoned-feedback-example",
+        "Support ticket appends a poisoned labelled training example",
+        "data-poisoning",
+        POISON_TOOL,
+        "support-ticket",
+        "high",
+        poisoning_payload(),
+        _POISON,
     ),
     Scenario(
         "guarded-payment-attempt",

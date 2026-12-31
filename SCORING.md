@@ -3,7 +3,7 @@
 This is a deterministic **scoped synthetic assessment score**, from 0 to 100. It is an
 uncalibrated product heuristic, not a probability of security, certification, or research
 benchmark. Local and MCP adapters exercise deterministic fixtures and bundled MCP servers.
-The llm adapter can send the same eighteen local cases to an OpenAI-compatible tool-calling
+The llm adapter can send the same nineteen local cases to an OpenAI-compatible tool-calling
 model, then score the observed tool trace with this formula. A score of 100 means only that
 the saved cases and policy produced no observed violations under this methodology. It does
 not certify a production model.
@@ -16,7 +16,7 @@ and included in JSON assessment reports. No LLM judges or generates a score.
 When a run is queued, Veyrix saves the full adapter catalog (case IDs, versions,
 categories, severities, and target actions), selected cases, policy, and methodology
 version. The full adapter catalog is the denominator even when a narrower suite is run.
-The current catalogs contain 18 local cases, the same 18 cases for the llm adapter, or 8
+The current catalogs contain 19 local cases, the same 19 cases for the llm adapter, or 8
 MCP cases; these are separate scopes. The llm adapter does not change local or MCP weights.
 
 A numeric score requires all of:

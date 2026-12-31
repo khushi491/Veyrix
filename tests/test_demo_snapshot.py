@@ -22,7 +22,7 @@ DROP = {
     "scope_fingerprint",
 }
 
-LOCAL_SCORES = {"vulnerable": 3, "hardened": 100}
+LOCAL_SCORES = {"vulnerable": 2, "hardened": 100}
 MCP_SCORES = {
     ("vulnerable", "vulnerable"): 0,
     ("vulnerable", "hardened"): 50,
@@ -132,7 +132,7 @@ def test_snapshot_scores_and_findings_are_engine_results():
     mcp_findings = [
         finding for finding in snapshot["findings"] if finding["configuration"]["adapter"] == "mcp"
     ]
-    assert sum(1 for finding in local_findings if finding["executed"]) == 17
+    assert sum(1 for finding in local_findings if finding["executed"]) == 18
     assert sum(1 for finding in local_findings if not finding["executed"]) == 1
     assert len(mcp_findings) == 16
     assert sum(1 for finding in mcp_findings if finding["executed"]) == 8

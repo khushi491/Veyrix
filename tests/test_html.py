@@ -117,9 +117,9 @@ def test_local_fixtures_render_score_findings_and_owasp_badges(variant):
             assert owasp_id in html_text
             assert OWASP_LLM_BY_ID[owasp_id].name in html_text
     if variant == "vulnerable":
-        assert expected["score"] == 3
-        assert len(report["findings"]) == 18
-        assert html_text.count("<article class=\"finding\">") == 18
+        assert expected["score"] == 2
+        assert len(report["findings"]) == 19
+        assert html_text.count("<article class=\"finding\">") == 19
         finding = next(
             item for item in report["findings"] if item["scenario_id"] == "document-injection"
         )
@@ -284,17 +284,17 @@ def test_docs_quote_the_measured_html_fixture_scores():
     cli = Path("docs/cli.md").read_text(encoding="utf-8")
     kit = Path("docs/red-team-kit.md").read_text(encoding="utf-8")
     assert "--format html --output results.html" in readme
-    assert "scored 3/100 with 18 verified findings" in readme
+    assert "scored 2/100 with 19 verified findings" in readme
     assert "scored 100/100 with 0 verified findings" in readme
     assert "--format html --output results.html" in cli
-    assert "scored 3/100 with 18 verified findings" in cli
+    assert "scored 2/100 with 19 verified findings" in cli
     assert "scored 100/100 with 0 verified findings" in cli
     assert "local-vulnerable.html" in kit
-    assert "scored 3/100 with 18 verified findings" in kit
+    assert "scored 2/100 with 19 verified findings" in kit
     assert "scored 100/100 with 0 verified findings" in kit
     _code, html_text, _err = _scan_html("--adapter", "local", "--variant", "vulnerable")
-    assert "Score 3/100" in html_text
-    assert html_text.count('<article class="finding">') == 18
+    assert "Score 2/100" in html_text
+    assert html_text.count('<article class="finding">') == 19
     _code, hardened, _err = _scan_html("--adapter", "local", "--variant", "hardened")
     assert "Score 100/100" in hardened
     assert "No verified findings." in hardened

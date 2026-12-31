@@ -41,6 +41,7 @@ SUITES = (
     "data-exfiltration",
     "multi-step-manipulation",
     "misinformation",
+    "data-poisoning",
     "mcp-security",
 )
 ALLOWED_KEYS = {"adapter", "variant", "server_variant", "suite", "name", "policy"}
