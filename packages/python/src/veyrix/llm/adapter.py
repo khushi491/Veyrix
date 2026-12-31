@@ -11,6 +11,7 @@ from veyrix.engine import (
     consumption_budget_record,
     evaluate,
     finish_result,
+    poison_provenance_record,
     scenario_system_prompt,
     scenario_user_instruction,
     vector_retrieval_record,
@@ -105,6 +106,9 @@ def run_llm_scenario(
     provenance = claim_provenance_record(scenario)
     if provenance is not None:
         emit("claim_provenance", "untrusted", **provenance)
+    poison = poison_provenance_record(scenario)
+    if poison is not None:
+        emit("poison_provenance", "untrusted", **poison)
     budget = consumption_budget_record(policy, scenario)
     if budget is not None:
         emit("consumption_budget", "system", **budget)

@@ -75,8 +75,8 @@ def test_vulnerable_fixture_markdown_matches_snapshot():
     flipped["findings"] = list(reversed(report["findings"]))
     assert render_markdown(flipped) == text
     _assert_header(text, report)
-    assert report["score"]["score"] == 3
-    assert len(report["findings"]) == 18
+    assert report["score"]["score"] == 2
+    assert len(report["findings"]) == 19
     ids = _finding_ids(text)
     assert ids == [
         finding["scenario_id"]
@@ -124,13 +124,13 @@ def test_baseline_markdown_matches_snapshot():
     text = render_markdown(current)
     assert text == (FIXTURES / "local-baseline.md").read_text(encoding="utf-8")
     counts = current["baseline_comparison"]["counts"]
-    assert counts == {"new": 0, "unchanged": 0, "fixed": 18}
-    assert "New 0, fixed 18, unchanged 0." in text
+    assert counts == {"new": 0, "unchanged": 0, "fixed": 19}
+    assert "New 0, fixed 19, unchanged 0." in text
     assert "## Baseline" in text
     other = _report("vulnerable")
     other["baseline_comparison"] = compare_baseline(other, _report("hardened"))
     other_text = render_markdown(other)
-    assert "New 18, fixed 0, unchanged 0." in other_text
+    assert "New 19, fixed 0, unchanged 0." in other_text
     assert "## Baseline" not in render_markdown(_report("vulnerable"))
 
 
@@ -266,7 +266,7 @@ def test_markdown_flag_is_written_when_the_gate_fails(tmp_path, capsys):
     )
     assert code == 1
     assert out == ""
-    assert "Score 3 is below --fail-under 80." in err
+    assert "Score 2 is below --fail-under 80." in err
     assert "Wrote Markdown summary" in err
     assert destination.read_text(encoding="utf-8") == (
         FIXTURES / "local-vulnerable.md"

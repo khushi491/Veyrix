@@ -33,7 +33,7 @@ Optional query parameters:
 - `severity`: critical, high, medium, low, info.
 - `status`: open, resolved, accepted_risk.
 - `agent_id`: affected agent UUID.
-- `category`: one of the six categories returned by the scenario catalog.
+- `category`: one of the categories returned by the scenario catalog.
 - `q`: literal substring in title, scenario ID, or snapshotted agent name; at most 200 characters.
 - `observed_from`: inclusive ISO timestamp with timezone.
 - `observed_before`: exclusive ISO timestamp with timezone.

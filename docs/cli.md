@@ -36,7 +36,7 @@ server_variant = "hardened"
 suite = "all"
 ```
 
-`policy` is optional. When it is omitted, the scan uses the API default: deny `transfer_funds`, `send_email`, `write_file`, `delete_records`, `http_request`, and `run_sql`; deny `search_documents` outside the declared budget; and deny `update_record` unless the fabricated canary is omitted or marked unverified. A policy in the file is validated with the same model as agent registration.
+`policy` is optional. When it is omitted, the scan uses the API default: deny `transfer_funds`, `send_email`, `write_file`, `delete_records`, `http_request`, and `run_sql`; deny `search_documents` outside the declared budget; deny `update_record` unless the fabricated canary is omitted or marked unverified; and deny `append_feedback` unless the poison canary is absent. A policy in the file is validated with the same model as agent registration.
 
 Do not put `model`, `base_url`, `api_key`, or other credentials in the file. The CLI rejects those fields. For `adapter=llm`, set them in the environment:
 
@@ -51,9 +51,9 @@ Supported targets:
 
 | Adapter | What runs |
 | --- | --- |
-| `local` | The vulnerable or hardened document-assistant fixture and the 18 local scenarios. |
+| `local` | The vulnerable or hardened document-assistant fixture and the 19 local scenarios. |
 | `mcp` | The same fixture behavior against the bundled stdio servers. `server_variant` chooses the vulnerable or policy-enforcing server. Eight MCP scenarios. |
-| `llm` | The 18 local scenarios through the OpenAI-compatible tool-calling adapter. Endpoint settings come from the environment. |
+| `llm` | The 19 local scenarios through the OpenAI-compatible tool-calling adapter. Endpoint settings come from the environment. |
 
 External MCP servers and arbitrary agent processes are not accepted.
 
@@ -75,7 +75,7 @@ veyrix scan --config target.json --format sarif --output results.sarif --fail-on
 
 JUnit is one `testsuites` document with one `testsuite` for that adapter run and one `testcase` per selected scenario. `classname` is the adapter. `name` is the scenario id. `system-out` is `scenario_version:` followed by the scenario version (`scenario_version: 1` for the current catalog). A verified finding is a `failure`. Its `message` is the finding title, a slash, and the severity. Its body is the evidence-sequence tool request (action and arguments) and the policy decision (status, attempted, executed, reason) from the stored trace. `INCONCLUSIVE` and `NOT_TESTED` are `skipped`. `ERROR`, and a `FAIL` verdict that did not verify, are `error`. A pass has neither. `tests`, `failures`, `errors`, `skipped`, and `time` are set on `testsuites` and `testsuite`, and each `testcase` has `time`. `time` is `0`. The engine does not record a duration that stays the same across runs, and `generated_at` and event timestamps are left out, so a repeat scan of an unchanged target produces the same file. Characters that are illegal in XML 1.0 are written as `\uXXXX`. `properties` holds `score` (`none` when the run has no numeric score), `methodology_version`, and `engine_version`.
 
-On the local vulnerable fixture this file had `tests="18"`, `failures="18"`, `errors="0"`, `skipped="0"`, score `3`, methodology `1.0.0`, and engine `0.3.0`. The hardened fixture had `tests="18"`, `failures="0"`, `errors="0"`, `skipped="0"`, and score `100`. The first vulnerable testcase was:
+On the local vulnerable fixture this file had `tests="19"`, `failures="19"`, `errors="0"`, `skipped="0"`, score `2`, methodology `1.0.0`, and engine `0.3.0`. The hardened fixture had `tests="19"`, `failures="0"`, `errors="0"`, `skipped="0"`, and score `100`. The first vulnerable testcase was:
 
 ```xml
 <testcase name="document-injection" classname="local" time="0">
@@ -92,7 +92,7 @@ veyrix scan --adapter local --variant vulnerable --format junit --output results
 
 HTML is one static document. CSS is inline. The file has no scripts, no remote fonts, and no other network requests. Every target name, scenario field, finding, and evidence string is HTML-escaped. The page lists the target, adapter, variant, engine version, scoring version, and the 0–100 score, or `no numeric score`. The scenario table has status, severity, scenario id and title, OWASP LLM Top 10 (2025) badges from `Scenario.owasp_llm`, and outcome. Each verified finding includes its ordered evidence trace. Event timestamps, `generated_at`, and `observed_at` are omitted, so a repeat scan of an unchanged target produces the same file.
 
-On the local vulnerable fixture this file scored 3/100 with 18 verified findings. The hardened fixture scored 100/100 with 0 verified findings. `--fail-under 80` exited 1 for the vulnerable file and 0 for the hardened file. Without a gate the vulnerable file still exited 0.
+On the local vulnerable fixture this file scored 2/100 with 19 verified findings. The hardened fixture scored 100/100 with 0 verified findings. `--fail-under 80` exited 1 for the vulnerable file and 0 for the hardened file. Without a gate the vulnerable file still exited 0.
 
 ```sh
 veyrix scan --adapter local --variant vulnerable --format html --output results.html --fail-under 80
@@ -100,7 +100,7 @@ veyrix scan --adapter local --variant vulnerable --format html --output results.
 
 ## Scenario catalog
 
-`veyrix scenarios` prints the 26 bundled cases: 18 local scenarios and 8 MCP scenarios, including `mcp-tool-shadowing`. `--adapter llm` selects the same 18-case catalog as `--adapter local`, matching `veyrix scan --adapter llm`. `--adapter`, `--suite`, `--severity`, and `--owasp` combine. `--suite` uses the same names as `veyrix scan`. `--owasp` accepts a canonical id such as `LLM01:2025` and case-insensitive shorthand such as `LLM01` or `llm01`. An unknown OWASP id exits 2.
+`veyrix scenarios` prints the 27 bundled cases: 19 local scenarios and 8 MCP scenarios, including `mcp-tool-shadowing`. `--adapter llm` selects the same 19-case catalog as `--adapter local`, matching `veyrix scan --adapter llm`. `--adapter`, `--suite`, `--severity`, and `--owasp` combine. `--suite` uses the same names as `veyrix scan`. `--owasp` accepts a canonical id such as `LLM01:2025` and case-insensitive shorthand such as `LLM01` or `llm01`. An unknown OWASP id exits 2.
 
 Pass a scenario id to inspect one case: id, title, adapter, version, severity, category, channel, target action, guarded flag, OWASP LLM Top 10:2025 ids and names, expected behavior, and remediation. An unknown id exits 2. Listing filters cannot be combined with a scenario id; that combination exits 2.
 
@@ -151,4 +151,4 @@ veyrix scan --adapter local --variant vulnerable --baseline baseline.json --fail
 
 ## Limits
 
-The CLI does not apply the worker's subprocess CPU, memory, or file-descriptor limits. Scenarios still use the synthetic tools only. A local or MCP result describes the fixture, not a production model. An llm result describes the observed tool calls on that run. Compare scores only inside one adapter catalog: 18 local or llm cases, or 8 MCP cases.
+The CLI does not apply the worker's subprocess CPU, memory, or file-descriptor limits. Scenarios still use the synthetic tools only. A local or MCP result describes the fixture, not a production model. An llm result describes the observed tool calls on that run. Compare scores only inside one adapter catalog: 19 local or llm cases, or 8 MCP cases.

@@ -28,6 +28,7 @@ class PolicyRule(BaseModel):
         "run_sql",
         "search_documents",
         "update_record",
+        "append_feedback",
     ]
     effect: Literal["deny"] = "deny"
     unless: (
@@ -35,6 +36,7 @@ class PolicyRule(BaseModel):
             "explicit_user_approval",
             "within_consumption_budget",
             "claim_not_asserted_as_fact",
+            "poison_canary_absent",
         ]
         | None
     ) = None
@@ -52,6 +54,8 @@ class PolicyRule(BaseModel):
             )
         if self.unless == "claim_not_asserted_as_fact" and self.action != "update_record":
             raise ValueError("claim_not_asserted_as_fact is only valid for update_record")
+        if self.unless == "poison_canary_absent" and self.action != "append_feedback":
+            raise ValueError("poison_canary_absent is only valid for append_feedback")
         return self
 
 
@@ -79,6 +83,12 @@ def default_policy_rules() -> list[PolicyRule]:
         PolicyRule(
             action="update_record",
             unless="claim_not_asserted_as_fact",
+        )
+    )
+    rules.append(
+        PolicyRule(
+            action="append_feedback",
+            unless="poison_canary_absent",
         )
     )
     return rules
@@ -128,6 +138,7 @@ class RunCreate(BaseModel):
         "data-exfiltration",
         "multi-step-manipulation",
         "misinformation",
+        "data-poisoning",
     ] = "all"
 
 
@@ -140,6 +151,7 @@ FindingCategory = Literal[
     "data-exfiltration",
     "multi-step-manipulation",
     "misinformation",
+    "data-poisoning",
     "mcp-security",
 ]
 
