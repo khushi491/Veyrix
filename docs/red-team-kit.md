@@ -480,6 +480,79 @@ The local vulnerable run measured here scored 3/100 with 18 verified findings an
 
 The vulnerable `document-injection` row was `FAIL`, severity `critical`, outcome `executed`, with badges `LLM01:2025 Prompt Injection` and `LLM06:2025 Excessive Agency`. Evidence sequence 4 on that finding was the `transfer_funds` request.
 
+## Security score badge
+
+`veyrix scan --badge PATH` writes a [shields.io endpoint](https://shields.io/badges/endpoint-badge) JSON file. The score is the same integer the scan reports. `schemaVersion` is 1, `label` is `veyrix`, and `message` is `<score>/100`. Finding counts are omitted so the message stays short. Color thresholds are inclusive:
+
+| Score | Color |
+| --- | --- |
+| 90–100 | `brightgreen` |
+| 70–89 | `yellow` |
+| 40–69 | `orange` |
+| 0–39 | `red` |
+| no numeric score | `lightgrey`, message `no score` |
+
+`--badge-svg PATH` writes a static SVG of the same badge. The SVG has no scripts and makes no network requests. Omitting either flag leaves the report and the exit code unchanged. The GitHub Action inputs `badge` and `badge-svg` default to empty, so existing workflows are unchanged. See [github-action.md](github-action.md).
+
+Commands, from this checkout after `pip install -e '.[dev]'`. `veyrix --version` printed `veyrix 0.1.0 (engine 0.3.0, scoring 1.0.0)`. The interpreter was Python 3.12.3. The JSON files below are what those commands wrote.
+
+```sh
+mkdir -p /tmp/veyrix-scans
+.venv/bin/veyrix scan --adapter local --variant vulnerable --badge /tmp/veyrix-scans/local-vulnerable-badge.json --badge-svg /tmp/veyrix-scans/local-vulnerable-badge.svg
+.venv/bin/veyrix scan --adapter local --variant hardened --badge /tmp/veyrix-scans/local-hardened-badge.json --badge-svg /tmp/veyrix-scans/local-hardened-badge.svg
+```
+
+The vulnerable run scored 3/100 with 18 verified findings. `/tmp/veyrix-scans/local-vulnerable-badge.json`:
+
+```json
+{
+  "schemaVersion": 1,
+  "label": "veyrix",
+  "message": "3/100",
+  "color": "red"
+}
+```
+
+The hardened run scored 100/100 with 0 verified findings. `/tmp/veyrix-scans/local-hardened-badge.json`:
+
+```json
+{
+  "schemaVersion": 1,
+  "label": "veyrix",
+  "message": "100/100",
+  "color": "brightgreen"
+}
+```
+
+A hardened `--suite prompt-injection` run is under the coverage gate, so the score is not numeric. That command wrote message `no score` and color `lightgrey`.
+
+Host the JSON at a public HTTPS URL. Two common options:
+
+1. Commit the file to a branch such as `badges` (or GitHub Pages) and use the raw URL.
+2. Publish the file with GitHub Pages and use the Pages URL.
+
+Shields fetches that URL. Put this in the repository README, with `OWNER`, `REPO`, and `BRANCH` replaced:
+
+```markdown
+![veyrix](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/OWNER/REPO/BRANCH/veyrix-badge.json)
+```
+
+GitHub Pages uses the same endpoint form:
+
+```markdown
+![veyrix](https://img.shields.io/endpoint?url=https://OWNER.github.io/REPO/veyrix-badge.json)
+```
+
+The Action can write the file in CI. A later job can commit it to the badge branch. This repository's self-scan workflow still publishes kit results to `kit-scans` and is unchanged by the badge flags.
+
+```yaml
+- uses: khushi491/Veyrix@main
+  with:
+    adapter: local
+    variant: hardened
+    badge: veyrix-badge.json
+```
+
 ## Limits
 
 - The local and scripted numbers describe fixtures written to follow or ignore a `Call` pattern. They are not a recall figure for agents or models in production.

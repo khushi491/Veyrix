@@ -77,6 +77,8 @@ def test_scan_command_omits_empty_flags_and_keeps_values_as_arguments(action, tm
     assert "--fail-on" not in command
     assert "--baseline" not in command
     assert "--fail-on-new" not in command
+    assert "--badge" not in command
+    assert "--badge-svg" not in command
     assert command[command.index("--variant") + 1] == "hardened"
     assert command[command.index("--name") + 1] == "A B"
     assert command[command.index("--fail-under") + 1] == "80"
@@ -93,6 +95,15 @@ def test_scan_command_passes_baseline_and_fail_on_new(action, tmp_path):
     omitted = action.scan_command({"VEYRIX_BASELINE": "", "VEYRIX_FAIL_ON_NEW": "false"}, output)
     assert "--baseline" not in omitted
     assert "--fail-on-new" not in omitted
+    badged = action.scan_command(
+        {"VEYRIX_BADGE": "score.json", "VEYRIX_BADGE_SVG": "score.svg"},
+        output,
+    )
+    assert badged[badged.index("--badge") + 1] == "score.json"
+    assert badged[badged.index("--badge-svg") + 1] == "score.svg"
+    skipped = action.scan_command({"VEYRIX_BADGE": "", "VEYRIX_BADGE_SVG": ""}, output)
+    assert "--badge" not in skipped
+    assert "--badge-svg" not in skipped
     with pytest.raises(action.UsageError):
         action.scan_command({"VEYRIX_FAIL_ON_NEW": "maybe"}, output)
 
@@ -257,6 +268,9 @@ def test_vulnerable_fixture_writes_json_sarif_and_summary(action, tmp_path):
     assert outputs["markdown-path"] == markdown_path.as_posix()
     assert markdown_path.read_text(encoding="utf-8") == render_markdown(report)
     assert "Verified findings by severity" in text
+    assert outputs["badge-path"] == ""
+    assert outputs["badge-svg-path"] == ""
+    assert not (tmp_path / "badge.json").exists()
 
 
 def test_hardened_fixture_passes_fail_under_100(action, tmp_path):
@@ -357,6 +371,8 @@ def test_invalid_job_summary_exits_2(action, tmp_path):
     assert code == 2
     assert outputs["markdown-path"] == ""
     assert outputs["upload"] == "false"
+    assert outputs["badge-path"] == ""
+    assert outputs["badge-svg-path"] == ""
     assert "true or false" in text
     assert not (tmp_path / "report.md").exists()
 
@@ -434,6 +450,37 @@ def test_workflow_and_action_declare_the_scan_contract():
     assert "\n  job-summary:" in action
     assert 'default: "true"' in action
     assert "markdown-path:" in action
+    assert "\n  badge:" in action
+    assert "\n  badge-svg:" in action
+    assert "badge-path:" in action
+    assert "badge-svg-path:" in action
     assert "khushi491/Veyrix@main" in docs
     assert "security-events: write" in docs
     assert "Ollama" in docs
+
+
+def test_optional_badge_inputs_write_endpoint_json(action, tmp_path):
+    badge = tmp_path / "nested" / "score.json"
+    svg = tmp_path / "nested" / "score.svg"
+    code, outputs, _text = _run(
+        action,
+        tmp_path,
+        VEYRIX_CONFIG="examples/targets/local-vulnerable.json",
+        VEYRIX_BADGE=str(badge),
+        VEYRIX_BADGE_SVG=str(svg),
+    )
+    report = json.loads((tmp_path / "report.json").read_text(encoding="utf-8"))
+    payload = json.loads(badge.read_text(encoding="utf-8"))
+    assert code == 0
+    assert report["score"]["score"] == 3
+    assert payload == {
+        "schemaVersion": 1,
+        "label": "veyrix",
+        "message": "3/100",
+        "color": "red",
+    }
+    assert outputs["badge-path"] == badge.as_posix()
+    assert outputs["badge-svg-path"] == svg.as_posix()
+    svg_text = svg.read_text(encoding="utf-8")
+    assert "3/100" in svg_text
+    assert "<svg " in svg_text

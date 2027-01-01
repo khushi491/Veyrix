@@ -10,6 +10,7 @@ from typing import Any, TextIO
 from pydantic import ValidationError
 
 from veyrix import __version__
+from veyrix.badge import render_badge_json, render_badge_svg
 from veyrix.baseline import compare_baseline, format_score_delta, load_baseline
 from veyrix.engine import ENGINE_VERSION
 from veyrix.engine.owasp_llm import OWASP_LLM_2025, OWASP_LLM_BY_ID
@@ -158,6 +159,20 @@ def build_parser() -> argparse.ArgumentParser:
         "--markdown",
         help=(
             "Also write a Markdown summary to this path. "
+            "Does not change the selected format or the exit code."
+        ),
+    )
+    scan.add_argument(
+        "--badge",
+        help=(
+            "Also write a shields.io endpoint JSON badge to this path. "
+            "Does not change the selected format or the exit code."
+        ),
+    )
+    scan.add_argument(
+        "--badge-svg",
+        help=(
+            "Also write a static SVG badge to this path. "
             "Does not change the selected format or the exit code."
         ),
     )
@@ -368,12 +383,7 @@ def _new_finding_messages(report: dict[str, Any], fail_on: str | None) -> list[s
 def _scan(args: argparse.Namespace) -> int:
     if args.fail_on_new and not args.baseline:
         raise TargetError("--fail-on-new requires --baseline.")
-    if (
-        args.markdown
-        and args.output
-        and Path(args.markdown).resolve() == Path(args.output).resolve()
-    ):
-        raise TargetError("The Markdown path and the report output path are the same.")
+    _reject_shared_paths(args)
     target = _target_from_args(args)
     report = execute_scan(target)
     if args.baseline:
@@ -383,6 +393,10 @@ def _scan(args: argparse.Namespace) -> int:
     _write_report(rendered, args.output, report)
     if args.markdown:
         _write_markdown(report, args.markdown)
+    if args.badge:
+        _write_sidecar(args.badge, render_badge_json(report), "badge JSON", "Badge")
+    if args.badge_svg:
+        _write_sidecar(args.badge_svg, render_badge_svg(report), "badge SVG", "Badge SVG")
     comparison = report.get("baseline_comparison")
     if isinstance(comparison, dict):
         for warning in comparison["warnings"]:
@@ -583,17 +597,39 @@ def _write_report(rendered: str, output: str | None, report: dict[str, Any]) -> 
     )
 
 
+def _reject_shared_paths(args: argparse.Namespace) -> None:
+    named = (
+        ("report output", args.output),
+        ("Markdown", args.markdown),
+        ("badge JSON", args.badge),
+        ("badge SVG", args.badge_svg),
+    )
+    resolved: list[tuple[str, Path]] = []
+    for label, value in named:
+        if not value:
+            continue
+        path = Path(value).resolve()
+        for other_label, other in resolved:
+            if path == other:
+                raise TargetError(f"The {label} path and the {other_label} path are the same.")
+        resolved.append((label, path))
+
+
 def _write_markdown(report: dict[str, Any], output: str) -> None:
+    _write_sidecar(output, render_markdown(report), "Markdown summary", "Markdown")
+
+
+def _write_sidecar(output: str, text: str, written: str, kind: str) -> None:
     path = Path(output)
     if path.exists() and path.is_dir():
-        raise TargetError(f"Markdown path is a directory: {output}")
+        raise TargetError(f"{kind} path is a directory: {output}")
     if path.parent != Path(".") and not path.parent.exists():
         raise TargetError(f"Output directory does not exist: {path.parent}")
     try:
-        path.write_text(render_markdown(report), encoding="utf-8")
+        path.write_text(text, encoding="utf-8")
     except OSError as exc:
         raise TargetError(f"Could not write {path.name}.") from exc
-    print(f"Wrote Markdown summary {output}", file=sys.stderr)
+    print(f"Wrote {written} {output}", file=sys.stderr)
 
 
 def _emit(stream: TextIO, text: str) -> None:

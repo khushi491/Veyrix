@@ -62,6 +62,8 @@ def run_scan(env: Mapping[str, str]) -> int:
     sarif_path = sarif_path_for(json_path)
     if sarif_path.resolve() == json_path.resolve():
         raise UsageError("The JSON output path and the SARIF path are the same.")
+    badge_path = _optional_output_path(env, "VEYRIX_BADGE", "badge")
+    badge_svg_path = _optional_output_path(env, "VEYRIX_BADGE_SVG", "badge-svg")
     try:
         from veyrix import __version__ as package_version
         from veyrix.cli import gate_messages
@@ -75,6 +77,10 @@ def run_scan(env: Mapping[str, str]) -> int:
         return 3
 
     json_path.parent.mkdir(parents=True, exist_ok=True)
+    if badge_path is not None:
+        badge_path.parent.mkdir(parents=True, exist_ok=True)
+    if badge_svg_path is not None:
+        badge_svg_path.parent.mkdir(parents=True, exist_ok=True)
     command = scan_command(env, json_path)
     print("+", " ".join(command[1:]), flush=True)
     completed = subprocess.run(
@@ -125,6 +131,16 @@ def run_scan(env: Mapping[str, str]) -> int:
         markdown_file = markdown_path_for(json_path)
         markdown_file.write_text(markdown_text, encoding="utf-8")
         markdown_display = _display_path(markdown_file, env)
+        badge_display = ""
+        if badge_path is not None:
+            if not badge_path.is_file():
+                raise ReportError("The badge JSON file was not written.")
+            badge_display = _display_path(badge_path, env)
+        badge_svg_display = ""
+        if badge_svg_path is not None:
+            if not badge_svg_path.is_file():
+                raise ReportError("The badge SVG file was not written.")
+            badge_svg_display = _display_path(badge_svg_path, env)
     except (OSError, json.JSONDecodeError, ReportError, ScanError, KeyError, TypeError) as exc:
         print(f"Could not prepare the scan report ({type(exc).__name__}).", file=sys.stderr)
         _write_failure_summary(env, "Could not prepare the scan report.")
@@ -145,6 +161,8 @@ def run_scan(env: Mapping[str, str]) -> int:
         json_path=_display_path(json_path, env),
         engine=str(report["engine_version"]),
         markdown_path=markdown_display,
+        badge_path=badge_display,
+        badge_svg_path=badge_svg_display,
     )
     if reason in {"fork", "dependabot"}:
         print(f"::notice title=Veyrix::{UPLOAD_SKIPPED[reason]}")
@@ -203,6 +221,12 @@ def scan_command(env: Mapping[str, str], output: Path) -> list[str]:
             command.extend([flag, value])
     if _parse_bool(env.get("VEYRIX_FAIL_ON_NEW", ""), "fail-on-new"):
         command.append("--fail-on-new")
+    badge = env.get("VEYRIX_BADGE", "").strip()
+    if badge:
+        command.extend(["--badge", badge])
+    badge_svg = env.get("VEYRIX_BADGE_SVG", "").strip()
+    if badge_svg:
+        command.extend(["--badge-svg", badge_svg])
     return command
 
 
@@ -450,6 +474,16 @@ def _json_output_path(env: Mapping[str, str]) -> Path:
     return path
 
 
+def _optional_output_path(env: Mapping[str, str], key: str, label: str) -> Path | None:
+    raw = env.get(key, "").strip()
+    if not raw:
+        return None
+    path = Path(raw)
+    if path.exists() and path.is_dir():
+        raise UsageError(f"{label} path is a directory: {raw}")
+    return path
+
+
 def _workspace(env: Mapping[str, str]) -> str | None:
     workspace = env.get("GITHUB_WORKSPACE", "").strip()
     if workspace and Path(workspace).is_dir():
@@ -517,6 +551,8 @@ def _emit_scan_outputs(
     json_path: str = "",
     engine: str = "",
     markdown_path: str = "",
+    badge_path: str = "",
+    badge_svg_path: str = "",
 ) -> None:
     _emit_outputs(
         env,
@@ -526,6 +562,8 @@ def _emit_scan_outputs(
             "sarif-path": sarif_path,
             "json-path": json_path,
             "markdown-path": markdown_path,
+            "badge-path": badge_path,
+            "badge-svg-path": badge_svg_path,
             "engine-version": engine,
             "sarif-ready": "true" if ready else "false",
             "upload": "true" if upload else "false",
