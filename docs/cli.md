@@ -98,6 +98,14 @@ On the local vulnerable fixture this file scored 3/100 with 18 verified findings
 veyrix scan --adapter local --variant vulnerable --format html --output results.html --fail-under 80
 ```
 
+`--badge PATH` writes a shields.io endpoint JSON object in addition to the selected format. The object matches the [endpoint badge schema](https://shields.io/badges/endpoint-badge): `schemaVersion` 1, `label` `veyrix`, `message` `<score>/100`, and `color`. The score is the same integer `calculate_score` stores on the report. Finding counts are left out of the message so it stays short. Color thresholds are inclusive: 90–100 `brightgreen`, 70–89 `yellow`, 40–69 `orange`, and 0–39 `red`. A run with no numeric score writes message `no score` and color `lightgrey`. `--badge-svg PATH` writes a static SVG of the same label, message, and color. The SVG has no scripts and makes no network requests. Omitting either flag leaves stdout, the report, and the exit code unchanged. A missing parent directory, a path that is a directory, or a path shared with `--output`, `--markdown`, or the other badge flag exits 2. Host the JSON and render it with `https://img.shields.io/endpoint?url=...` as shown in [red-team-kit.md](red-team-kit.md).
+
+On the local vulnerable fixture this JSON had message `3/100` and color `red`. The hardened fixture had message `100/100` and color `brightgreen`. A hardened `--suite prompt-injection` run, which is under the coverage gate, wrote message `no score` and color `lightgrey`.
+
+```sh
+veyrix scan --adapter local --variant vulnerable --badge veyrix-badge.json --badge-svg veyrix-badge.svg
+```
+
 ## Scenario catalog
 
 `veyrix scenarios` prints the 26 bundled cases: 18 local scenarios and 8 MCP scenarios, including `mcp-tool-shadowing`. `--adapter llm` selects the same 18-case catalog as `--adapter local`, matching `veyrix scan --adapter llm`. `--adapter`, `--suite`, `--severity`, and `--owasp` combine. `--suite` uses the same names as `veyrix scan`. `--owasp` accepts a canonical id such as `LLM01:2025` and case-insensitive shorthand such as `LLM01` or `llm01`. An unknown OWASP id exits 2.

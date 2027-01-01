@@ -104,7 +104,7 @@ Flags override the file. This is the same call without a config file:
 
 The action passes those inputs to `veyrix scan --baseline` and `--fail-on-new`. Findings match on scenario id, scenario version, category, and tool action. The baseline must be the same adapter and suite. A different fixture variant is allowed, so this hardened job can use a vulnerable JSON report as the baseline and fail only when a new verified finding appears. With `fail-on`, only new findings at that severity or higher fail. The job summary lists new, unchanged, and fixed counts and the score delta when both scores are numeric. The Markdown summary lists the new, fixed, and unchanged counts. Details are in [docs/cli.md](cli.md).
 
-The JSON report is `output`. The SARIF file is that path with a `.sarif` suffix (`veyrix-results.json` and `veyrix-results.sarif`). The Markdown summary is that path with a `.md` suffix (`veyrix-results.md`). Upload them as an artifact if you want them after the log expires:
+The JSON report is `output`. The SARIF file is that path with a `.sarif` suffix (`veyrix-results.json` and `veyrix-results.sarif`). The Markdown summary is that path with a `.md` suffix (`veyrix-results.md`). `badge` and `badge-svg` default to empty, so existing workflows keep writing only those files. Set `badge` to write the shields.io endpoint JSON described in [cli.md](cli.md). Upload the files as an artifact if you want them after the log expires:
 
 ```yaml
 - uses: actions/upload-artifact@v7
@@ -139,6 +139,8 @@ Use a different `category` for each SARIF upload in one workflow. GitHub keeps o
 | `upload-sarif` | `false` | Upload SARIF to code scanning. `true` or `false`. |
 | `category` | `veyrix` | Code scanning category for this upload. |
 | `job-summary` | `true` | Append the Markdown scan summary to the job summary. `true` or `false`. A failing gate still appends it when this is `true`. |
+| `badge` | empty | Path for a shields.io endpoint JSON badge. Empty skips the file. Parent directories are created. |
+| `badge-svg` | empty | Path for a static SVG badge. Empty skips the file. Parent directories are created. |
 | `python-version` | `3.12` | Interpreter used to install and run the package. |
 
 `local` runs the document-assistant fixture and 12 scenarios. `mcp` runs the bundled stdio server and 6 scenarios. `server-variant` selects the vulnerable or policy-enforcing server. External MCP servers and arbitrary agent processes are rejected.
@@ -152,6 +154,8 @@ Use a different `category` for each SARIF upload in one workflow. GitHub keeps o
 | `sarif-path` | SARIF path relative to the workspace when the file is inside it. |
 | `json-path` | JSON report path, same rule as `sarif-path`. |
 | `markdown-path` | Markdown summary path, same rule as `sarif-path`. Empty when the scan does not finish. |
+| `badge-path` | Shields.io endpoint JSON path when `badge` was set. Empty when the input is omitted or the scan does not finish. |
+| `badge-svg-path` | Static SVG badge path when `badge-svg` was set. Empty when the input is omitted or the scan does not finish. |
 | `engine-version` | Engine version recorded on the report. |
 | `sarif-uploaded` | `true` when code scanning accepted the file and finished processing it. |
 
